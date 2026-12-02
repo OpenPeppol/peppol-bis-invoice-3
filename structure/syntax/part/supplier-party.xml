@@ -10,6 +10,8 @@
             <Term>cac:Party</Term>
             <Name>PARTY</Name>
             
+            <Reference type="RULE">PEPPOL-EN16931-R151</Reference>
+            <Reference type="RULE">PEPPOL-EN16931-R220</Reference>
             <Element>
                 <Term>cbc:EndpointID</Term>
                 <Name>Seller electronic address</Name>
@@ -36,7 +38,8 @@
                 <Reference type="RULE">PEPPOL-COMMON-R055</Reference>
                 <Reference type="RULE">PEPPOL-COMMON-R056-1</Reference>
                 <Reference type="RULE">PEPPOL-COMMON-R056-2</Reference>
-                <Reference type="RULE">PEPPOL-COMMON-R057</Reference>				
+                <Reference type="RULE">PEPPOL-COMMON-R057</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
                 <Reference type="RULE">PEPPOL-EN16931-CL008</Reference>
                 
                 
@@ -50,6 +53,8 @@
                 </Attribute>
                 
                 <Value type="EXAMPLE">7300010000001</Value>
+                <Reference type="RULE">PEPPOL-EN16931-R160</Reference>
+                <Reference type="RULE">PEPPOL-EN16931-R229</Reference>
             </Element>
             
             <Element cardinality="0..n">
@@ -84,6 +89,7 @@
                     <Reference type="RULE">PEPPOL-COMMON-R056-1</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R056-2</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R057</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
 					
                     <Attribute usage="Optional">
                         <Term>schemeID</Term>
@@ -125,6 +131,8 @@
                 <Reference type="BUSINESS_TERM">BG-5</Reference>
                 <Reference type="RULE">BR-08</Reference>
                 
+                <Reference type="RULE">PEPPOL-EN16931-R156</Reference>
+                <Reference type="RULE">PEPPOL-EN16931-R225</Reference>
                 <Element cardinality="0..1">
                     <Term>cbc:StreetName</Term>
                     <Name>Seller address line 1</Name>
@@ -132,6 +140,7 @@
                     <DataType>Text</DataType>
                     <Reference type="BUSINESS_TERM">BT-35</Reference>
                     <Reference type="RULE">IT-R-002</Reference>
+                    <Reference type="RULE">SK-R-002</Reference>
                     <Value type="EXAMPLE">Main Street 1</Value>
                 </Element>
                 
@@ -151,6 +160,7 @@
                     <DataType>Text</DataType>
                     <Reference type="BUSINESS_TERM">BT-37</Reference>
                     <Reference type="RULE">IT-R-003</Reference>
+                    <Reference type="RULE">SK-R-003</Reference>
                     <Value type="EXAMPLE">London</Value>
                 </Element>
                 
@@ -162,6 +172,7 @@
                     <DataType>Text</DataType>
                     <Reference type="BUSINESS_TERM">BT-38</Reference>
                     <Reference type="RULE">IT-R-004</Reference>
+                    <Reference type="RULE">SK-R-004</Reference>
                     <Value type="EXAMPLE">W1G 8LZ</Value>
                 </Element>
                 
@@ -194,6 +205,8 @@
                     <Term>cac:Country</Term>
                     <Name>COUNTRY</Name>
                     
+                    <Reference type="RULE">PEPPOL-EN16931-R158</Reference>
+                    <Reference type="RULE">PEPPOL-EN16931-R227</Reference>
                     <Element>
                         <Term>cbc:IdentificationCode</Term>
                         <Name>Seller country code</Name>
@@ -204,6 +217,8 @@
                         <Reference type="RULE">BR-CL-14</Reference>
                         <Reference type="CODE_LIST">ISO3166</Reference>
                         <Value type="EXAMPLE">GB</Value>
+                        <Reference type="RULE">PEPPOL-EN16931-R159</Reference>
+                        <Reference type="RULE">PEPPOL-EN16931-R228</Reference>
                     </Element>
                 </Element>
             </Element>
@@ -273,7 +288,12 @@
                     <Reference type="RULE">PEPPOL-COMMON-R056-1</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R056-2</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R057</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R058</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R062</Reference>
                     <Value type="EXAMPLE">NO999888777</Value>
+                    <Reference type="RULE">PEPPOL-EN16931-R155</Reference>
+                    <Reference type="RULE">PEPPOL-EN16931-R224</Reference>
                 </Element>
                 
                 <Element>
@@ -284,6 +304,8 @@
                         <Term>cbc:ID</Term>
                         <Description>Mandatory element. For Seller VAT identifier (BT-31), use value “VAT”, for the seller tax registration identifier (BT-32), use != "VAT"</Description>
                         <Value type="EXAMPLE">VAT</Value>
+                        <Reference type="RULE">PEPPOL-EN16931-R154</Reference>
+                        <Reference type="RULE">PEPPOL-EN16931-R223</Reference>
                     </Element>
                 </Element>
                 
@@ -294,6 +316,8 @@
                 <Name>PARTY LEGAL ENTITY</Name>
                 
                 
+                <Reference type="RULE">PEPPOL-EN16931-R152</Reference>
+                <Reference type="RULE">PEPPOL-EN16931-R221</Reference>
                 <Element>
                     <Term>cbc:RegistrationName</Term>
                     <Name>Seller name</Name>
@@ -304,6 +328,8 @@
                     <Reference type="BUSINESS_TERM">BT-27</Reference>
                     <Reference type="RULE">BR-06</Reference>
                     <Value type="EXAMPLE">Full Formal Seller Name LTD.</Value>
+                    <Reference type="RULE">PEPPOL-EN16931-R153</Reference>
+                    <Reference type="RULE">PEPPOL-EN16931-R222</Reference>
                 </Element>
                 
                 <Element cardinality="0..1">
@@ -321,6 +347,9 @@
                     <Reference type="RULE">SE-R-003</Reference>
                     <Reference type="RULE">SE-R-004</Reference>
                     <Reference type="RULE">SE-R-013</Reference>
+                    <Reference type="RULE">PEPPOL-COMMON-R040</Reference>
+                    <Reference type="RULE">PEPPOL-COMMON-R043</Reference>
+                    <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
                     <Attribute usage="Optional">
                         <Term>schemeID</Term>
                         <Name>Seller legal registration identifier identification scheme identifier</Name>

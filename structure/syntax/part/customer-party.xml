@@ -10,6 +10,8 @@
             <Term>cac:Party</Term>
             <Name>PARTY</Name>
             
+            <Reference type="RULE">PEPPOL-EN16931-R141</Reference>
+            <Reference type="RULE">PEPPOL-EN16931-R210</Reference>
             <Element>
                 <Term>cbc:EndpointID</Term>
                 <Name>Buyer electronic address</Name>
@@ -37,6 +39,7 @@
                 <Reference type="RULE">PEPPOL-COMMON-R056-1</Reference>
                 <Reference type="RULE">PEPPOL-COMMON-R056-2</Reference>
                 <Reference type="RULE">PEPPOL-COMMON-R057</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
                 
                 <Reference type="RULE">PEPPOL-EN16931-CL008</Reference>
                 
@@ -51,6 +54,8 @@
                 
                 <Value type="EXAMPLE">987654321</Value>
                 
+                <Reference type="RULE">PEPPOL-EN16931-R150</Reference>
+                <Reference type="RULE">PEPPOL-EN16931-R219</Reference>
             </Element>
             
             <Element cardinality="0..1">
@@ -82,6 +87,7 @@
                     <Reference type="RULE">PEPPOL-COMMON-R056-1</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R056-2</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R057</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
 
                     <Attribute usage="Optional">
                         <Term>schemeID</Term>
@@ -118,12 +124,15 @@
                 <Reference type="BUSINESS_TERM">BG-8</Reference>
                 <Reference type="RULE">BR-10</Reference>
                 
+                <Reference type="RULE">PEPPOL-EN16931-R146</Reference>
+                <Reference type="RULE">PEPPOL-EN16931-R215</Reference>
                 <Element cardinality="0..1">
                     <Term>cbc:StreetName</Term>
                     <Name>Buyer address line 1</Name>
                     <Description>The main address line in an address.</Description>
                     <DataType>Text</DataType>
                     <Reference type="BUSINESS_TERM">BT-50</Reference>
+                    <Reference type="RULE">SK-R-005</Reference>
                     <Value type="EXAMPLE">Hovudgatan 32</Value>
                 </Element>
                 
@@ -144,6 +153,7 @@
                     <Description>The common name of the city, town or village, where the Buyer's address is located.</Description>
                     <DataType>Text</DataType>
                     <Reference type="BUSINESS_TERM">BT-52</Reference>
+                    <Reference type="RULE">SK-R-006</Reference>
                     <Value type="EXAMPLE">Stockholm</Value>
                 </Element>
                 
@@ -154,6 +164,7 @@
                     </Description>
                     <DataType>Text</DataType>
                     <Reference type="BUSINESS_TERM">BT-53</Reference>
+                    <Reference type="RULE">SK-R-007</Reference>
                     <Value type="EXAMPLE">34567</Value>
                 </Element>
                 
@@ -186,6 +197,8 @@
                     <Term>cac:Country</Term>
                     <Name>COUNTRY</Name>
                     
+                    <Reference type="RULE">PEPPOL-EN16931-R148</Reference>
+                    <Reference type="RULE">PEPPOL-EN16931-R217</Reference>
                     <Element>
                         <Term>cbc:IdentificationCode</Term>
                         <Name>Buyer country code</Name>
@@ -196,6 +209,8 @@
                         <Reference type="RULE">BR-CL-14</Reference>
                         <Reference type="CODE_LIST">ISO3166</Reference>
                         <Value type="EXAMPLE">SE</Value>
+                        <Reference type="RULE">PEPPOL-EN16931-R149</Reference>
+                        <Reference type="RULE">PEPPOL-EN16931-R218</Reference>
                     </Element>
                 </Element>
             </Element>
@@ -238,8 +253,13 @@
                     <Reference type="RULE">PEPPOL-COMMON-R056-1</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R056-2</Reference>
                     <Reference type="RULE">PEPPOL-COMMON-R057</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R058</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
+                <Reference type="RULE">PEPPOL-COMMON-R062</Reference>
 
                     <Value type="EXAMPLE">SE8765456787</Value>
+                    <Reference type="RULE">PEPPOL-EN16931-R145</Reference>
+                    <Reference type="RULE">PEPPOL-EN16931-R214</Reference>
                 </Element>
                 
                 <Element>
@@ -252,6 +272,8 @@
                         <DataType>Identifier</DataType>
                         <Value type="DEFAULT">VAT</Value>
                         
+                        <Reference type="RULE">PEPPOL-EN16931-R144</Reference>
+                        <Reference type="RULE">PEPPOL-EN16931-R213</Reference>
                     </Element>
                 </Element>
             </Element>
@@ -260,6 +282,8 @@
                 <Term>cac:PartyLegalEntity</Term>
                 <Name>PARTY LEGAL ENTITY</Name>
                 
+                <Reference type="RULE">PEPPOL-EN16931-R142</Reference>
+                <Reference type="RULE">PEPPOL-EN16931-R211</Reference>
                 <Element>
                     <Term>cbc:RegistrationName</Term>
                     <Name>Buyer name</Name>
@@ -268,6 +292,8 @@
                     <Reference type="BUSINESS_TERM">BT-44</Reference>
                     <Reference type="RULE">BR-07</Reference>
                     <Value type="EXAMPLE">Buyer Full Name AS</Value>
+                    <Reference type="RULE">PEPPOL-EN16931-R143</Reference>
+                    <Reference type="RULE">PEPPOL-EN16931-R212</Reference>
                 </Element>
                 
                 <Element cardinality="0..1">
@@ -283,6 +309,9 @@
                     <Reference type="RULE">BR-AE-04</Reference>
                     <Reference type="RULE">BR-CL-11</Reference>
                     <Reference type="RULE">DK-R-014</Reference>
+                    <Reference type="RULE">PEPPOL-COMMON-R040</Reference>
+                    <Reference type="RULE">PEPPOL-COMMON-R043</Reference>
+                    <Reference type="RULE">PEPPOL-COMMON-R059</Reference>
 					
                     
                     <Attribute usage="Optional">
