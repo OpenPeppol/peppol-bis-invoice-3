@@ -2,6 +2,7 @@
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:cn="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" xmlns:in="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:u="utils" version="2.0" exclude-result-prefixes="cac cbc u cn in xs">
 	<xsl:output method="html" version="5.0" encoding="UTF-8" indent="no" />
 	<xsl:param name="stylesheet_url" select="'NONE'" />
+	<xsl:variable name="bis-version" select="'3.1.0'" />
 	<xsl:template name="doc-head">
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
@@ -24,6 +25,9 @@
 			</div>
 			<div>
 				<xsl:copy-of select="u:label('footer', 'ProfileID')" />: <xsl:value-of select="cbc:ProfileID" />
+			</div>
+			<div>
+				<xsl:copy-of select="u:label('footer', 'Version')" />: <xsl:value-of select="$bis-version" />
 			</div>
 		</div>
 	</xsl:template>
@@ -11522,6 +11526,9 @@
 			<f id="ProfileID">
 				<t id="en">Profile</t>
 			</f>
+			<f id="Version">
+				<t id="en">Version</t>
+			</f>
 		</g>
 		<g id="item">
 			<f id="BuyersItemIdentification">
@@ -11587,6 +11594,9 @@
 		<g id="metadata">
 			<f id="AccountingCost">
 				<t id="en">Accounting Cost</t>
+			</f>
+			<f id="AdditionalDocumentReference">
+				<t id="en">Supporting document</t>
 			</f>
 			<f id="BuyerReference">
 				<t id="en">Buyer Reference</t>
@@ -11675,6 +11685,9 @@
 			</f>
 			<f id="PaymentMeansCode">
 				<t id="en">Payment means</t>
+			</f>
+			<f id="PaymentDueDate">
+				<t id="en">Due date</t>
 			</f>
 			<f id="PaymentID">
 				<t id="en">Remittance information</t>
@@ -12010,6 +12023,11 @@
 			<div>
 				<xsl:value-of select="cbc:AdditionalStreetName" />
 			</div>
+			<xsl:for-each select="cac:AddressLine">
+				<div>
+					<xsl:value-of select="cbc:Line" />
+				</div>
+			</xsl:for-each>
 			<div>
 				<span>
 					<xsl:value-of select="cbc:PostalZone" />
@@ -12200,7 +12218,7 @@
 		<div class="linetotal">
 			<div class="row">
 				<div class="col-sm-3 col-sm-offset-1">
-					<xsl:apply-templates select="cbc:InvoicedQuantity" mode="common" />
+					<xsl:apply-templates select="cbc:InvoicedQuantity | cbc:CreditedQuantity" mode="common" />
 				</div>
 				<div class="col-sm-4">
 					<xsl:value-of select="cbc:AccountingCost" />
@@ -12345,7 +12363,8 @@
 			<xsl:apply-templates select="cac:ReceiptDocumentReference" mode="metadata-detail" />
 			<xsl:apply-templates select="cac:OriginatorDocumentReference" mode="metadata-detail" />
 			<xsl:apply-templates select="cac:ContractDocumentReference" mode="metadata-detail" />
-			<xsl:apply-templates select="cac:AdditionalDocumentReference[cbc:ID[@schemeID]]" mode="metadata-detail-exact" />
+			<xsl:apply-templates select="cac:AdditionalDocumentReference[cbc:ID/@schemeID or normalize-space(cbc:DocumentTypeCode) = '130']" mode="metadata-detail-exact" />
+			<xsl:apply-templates select="cac:AdditionalDocumentReference[not(cbc:ID/@schemeID) and normalize-space(cbc:DocumentTypeCode) != '130' and not(cac:Attachment)]" mode="supporting-document" />
 			<xsl:apply-templates select="cbc:DocumentCurrencyCode" mode="metadata-detail" />
 			<xsl:apply-templates select="cbc:TaxCurrencyCode" mode="metadata-detail" />
 		</dl>
@@ -12360,9 +12379,21 @@
 			<xsl:copy-of select="u:label('metadata', 'ObjectIdentifier')" />
 		</dt>
 		<dd>
-			<small>
-				<xsl:value-of select="cbc:ID/@schemeID" />:</small>
+			<xsl:apply-templates select="cbc:ID" mode="common" />
+		</dd>
+	</xsl:template>
+	<xsl:template match="cac:AdditionalDocumentReference" mode="supporting-document">
+		<dt>
+			<xsl:copy-of select="u:label('metadata', 'AdditionalDocumentReference')" />
+		</dt>
+		<dd>
 			<xsl:value-of select="cbc:ID" />
+			<xsl:if test="normalize-space(cbc:DocumentDescription)">
+				<br />
+				<small>
+					<xsl:value-of select="cbc:DocumentDescription" />
+				</small>
+			</xsl:if>
 		</dd>
 	</xsl:template>
 	<xsl:template match="cac:*[ends-with(local-name(), 'Period')]" mode="metadata-detail">
@@ -12412,8 +12443,9 @@
 		</dd>
 	</xsl:template>
 	<xsl:template match="cac:Party | cac:PayeeParty | cac:TaxRepresentativeParty" mode="party-with-contact">
+		<xsl:variable name="contact" select="cac:Contact[normalize-space(cbc:Name) or normalize-space(cbc:Telephone) or normalize-space(cbc:ElectronicMail)]" />
 		<div class="row">
-			<div class="col-md-7">
+			<div class="{if ($contact) then 'col-md-7' else 'col-md-12'}">
 				<xsl:if test="cac:PartyName | cac:PostalAddress">
 					<div style="margin-bottom: 10pt;">
 						<xsl:apply-templates select="cac:PartyName" mode="party" />
@@ -12426,9 +12458,11 @@
 					</div>
 				</xsl:if>
 			</div>
-			<div class="col-md-5">
-				<xsl:apply-templates select="cac:Contact" mode="party" />
-			</div>
+			<xsl:if test="$contact">
+				<div class="col-md-5">
+					<xsl:apply-templates select="$contact" mode="party" />
+				</div>
+			</xsl:if>
 		</div>
 		<xsl:if test="cbc:EndpointID | cac:PartyLegalEntity/cbc:CompanyID | cac:PartyIdentification | cac:PartyTaxScheme">
 			<dl style="margin-bottom: 10pt;">
@@ -12596,6 +12630,14 @@
 					<xsl:value-of select="cbc:PaymentMeansCode/@name" />
 				</xsl:if>
 			</dd>
+			<xsl:if test="cbc:PaymentDueDate">
+				<dt>
+					<xsl:copy-of select="u:label('payment', 'PaymentDueDate')" />
+				</dt>
+				<dd>
+					<xsl:value-of select="cbc:PaymentDueDate" />
+				</dd>
+			</xsl:if>
 			<xsl:if test="cbc:PaymentID">
 				<dt>
 					<xsl:copy-of select="u:label('payment', 'PaymentID')" />

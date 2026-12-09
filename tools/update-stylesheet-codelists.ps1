@@ -6,7 +6,8 @@ param(
     [string]$ViewerZipPath = (Join-Path $PSScriptRoot '..\stylesheet\stylesheet-viewer.zip'),
     [string]$SaxonJsRuntimePath = (Join-Path $PSScriptRoot '..\stylesheet\SaxonJS2.rt.js'),
     [string]$ViewerHtmlPath = (Join-Path $PSScriptRoot '..\stylesheet\test-stylesheet.html'),
-    [string]$ViewerSampleXmlPath = (Join-Path $PSScriptRoot '..\stylesheet\test-invoice-comprehensive.xml')
+    [string]$ViewerSampleXmlPath = (Join-Path $PSScriptRoot '..\stylesheet\test-invoice-comprehensive.xml'),
+    [string]$SettingsPath = (Join-Path $PSScriptRoot '..\guide\bis\settings.adoc')
 )
 
 Set-StrictMode -Version Latest
@@ -14,6 +15,18 @@ $ErrorActionPreference = 'Stop'
 
 $xslNamespace = 'http://www.w3.org/1999/XSL/Transform'
 $codeListNamespace = 'urn:fdc:difi.no:2017:vefa:structure:CodeList-1'
+
+function Get-BisVersion {
+    param([string]$Path)
+
+    $settings = Read-TextFile -Path $Path
+    $match = [regex]::Match($settings.Text, '(?m)^:version:\s*(\S+)\s*$')
+    if (-not $match.Success) {
+        throw "Could not read :version: from '$Path'."
+    }
+
+    return $match.Groups[1].Value
+}
 
 function Resolve-NormalizedPath {
     param([string]$Path)
@@ -307,7 +320,22 @@ function New-ViewerZip {
         Remove-Item -Path $ZipPath -Force
     }
 
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # ZipArchiveMode lives in System.IO.Compression. PowerShell 7 does not load that
+    # assembly with System.IO.Compression.FileSystem, and ZipFile itself moved to
+    # System.IO.Compression.ZipFile. Load the enum first, then whichever ZipFile assembly exists.
+    if (-not ('System.IO.Compression.ZipArchiveMode' -as [type])) {
+        Add-Type -AssemblyName System.IO.Compression
+    }
+
+    if (-not ('System.IO.Compression.ZipFile' -as [type])) {
+        try {
+            Add-Type -AssemblyName System.IO.Compression.ZipFile
+        }
+        catch {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+        }
+    }
+
     $archive = [System.IO.Compression.ZipFile]::Open($ZipPath, [System.IO.Compression.ZipArchiveMode]::Create)
 
     try {
@@ -372,6 +400,7 @@ $resolvedViewerZipPath = Get-NormalizedPath -Path $ViewerZipPath
 $resolvedSaxonJsRuntimePath = Resolve-NormalizedPath -Path $SaxonJsRuntimePath
 $resolvedViewerHtmlPath = Resolve-NormalizedPath -Path $ViewerHtmlPath
 $resolvedViewerSampleXmlPath = Resolve-NormalizedPath -Path $ViewerSampleXmlPath
+$resolvedSettingsPath = Resolve-NormalizedPath -Path $SettingsPath
 
 $definitions = @(
     [pscustomobject]@{ Id = 'iso3166'; File = 'ISO3166-1_Alpha2.xml' }
@@ -423,13 +452,32 @@ if ($existingVariableInnerXml -eq $replacementVariableInnerXml) {
 }
 else {
     $existingVariable.ParentNode.ReplaceChild($replacementVariable, $existingVariable) | Out-Null
-    Save-XmlDocument -Document $stylesheetDocument -Path $resolvedStylesheetPath -Encoding $stylesheetFile.Encoding -NewLine $newLine
     $stylesheetUpdated = $true
 
     Write-Host "Updated stylesheet codelists in '$resolvedStylesheetPath'."
     foreach ($definition in $codelists) {
         Write-Host ('  {0}: {1} entries' -f $definition.Id, $definition.Entries.Count)
     }
+}
+
+$bisVersion = Get-BisVersion -Path $resolvedSettingsPath
+$versionVariable = $stylesheetDocument.SelectSingleNode('/xsl:stylesheet/xsl:variable[@name="bis-version"]', $namespaceManager)
+if ($null -eq $versionVariable) {
+    throw 'Could not locate xsl:variable name="bis-version" in the stylesheet.'
+}
+
+$expectedVersionSelect = "'" + $bisVersion + "'"
+if ($versionVariable.GetAttribute('select') -eq $expectedVersionSelect) {
+    Write-Host "Stylesheet version already $bisVersion."
+}
+else {
+    $versionVariable.SetAttribute('select', $expectedVersionSelect)
+    $stylesheetUpdated = $true
+    Write-Host "Set stylesheet version to $bisVersion."
+}
+
+if ($stylesheetUpdated) {
+    Save-XmlDocument -Document $stylesheetDocument -Path $resolvedStylesheetPath -Encoding $stylesheetFile.Encoding -NewLine $newLine
 }
 
 if (-not $stylesheetUpdated) {

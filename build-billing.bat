@@ -47,9 +47,14 @@ powershell -command "Compress-Archive -Path '%PROJECT%/rules/examples' -Destinat
 
 call :dashed "Create Guides"
 docker run --rm -i -v "%PROJECT%:/documents" -v "%PROJECT%/target:/target" difi/asciidoctor
+set "GUIDES_RESULT=%ERRORLEVEL%"
+
+call :dashed "Update stylesheet codelists and viewer"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PROJECT%\tools\update-stylesheet-codelists.ps1"
+if errorlevel 1 exit /b 1
 
 REM Ownership fix is Linux-specific and skipped
-exit /b %ERRORLEVEL%
+exit /b %GUIDES_RESULT%
 
 :report
 powershell -NoProfile -Command "$matches = Select-String -LiteralPath '%~1' -Pattern '(?i)(\d{2}:\d{2}:\d{2}(?:[.,]\d{1,3})?\s+(?:\|\s*-?)?(?:WARN(?:ING)?|ERROR).+)'; if ($matches) { Write-Host ''; Write-Host 'Warnings and errors from %~1:'; foreach ($match in $matches) { '{0}: {1}' -f $match.LineNumber, $match.Line } } else { Write-Host ''; Write-Host 'Warnings and errors from %~1: None.' }; $testSummary = @(Select-String -LiteralPath '%~1' -Pattern '(?i)tests performed'); Write-Host ''; Write-Host 'Build log from the last tests performed line:'; if ($testSummary.Count -gt 0) { Get-Content -LiteralPath '%~1' | Select-Object -Skip ($testSummary[$testSummary.Count - 1].LineNumber - 1) } else { Write-Host 'No test summary found.' }"
