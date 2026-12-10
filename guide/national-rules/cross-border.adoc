@@ -1,0 +1,46 @@
+
+[[cross-border]]
+= Cross-border applicability
+
+The country of the supplier and the country of the supplier's postal address are different facts. A national rule must state which of those facts it uses.
+
+== Jurisdiction selectors
+
+A rule for a country's suppliers calls `u:supplier`. A buyer rule calls `u:customer`. A domestic rule calls `u:domestic`. The argument is one country code, or a sequence when one jurisdiction uses more than one code. Each party must match one listed code. The two parties do not have to use the same code.
+
+[source, xml, indent=0]
+----
+<rule context="cac:AccountingSupplierParty/cac:Party[u:supplier('AA')]">
+    <assert id="AA-R-001" test="..." flag="fatal">For suppliers in country AA...</assert>
+</rule>
+<rule context="cac:PaymentMeans[u:domestic('AA')]">
+    <assert id="AA-R-002" test="..." flag="fatal">For suppliers in country AA, if the customer is in country AA...</assert>
+</rule>
+<rule context="cac:AccountingCustomerParty[u:domestic(('AA', 'BB'))]/cac:Party">
+    <assert id="AA-R-003" test="..." flag="fatal">When both supplier and customer are in this jurisdiction...</assert>
+</rule>
+----
+
+`$supplierCountry` is the seller VAT prefix (BT-31), then the tax representative VAT prefix (BT-63), then the seller postal country (BT-40). `$customerCountry` is the buyer VAT prefix (BT-48), then the buyer postal country (BT-55). `u:supplier`, `u:customer` and `u:domestic` read those two values. They do not read the postal address on their own.
+
+== Address rules
+
+A rule about the address itself compares the postal country in that rule, and the rule statement must say so. Those rules keep a postal comparison. They do not use `u:supplier`, `u:customer` or `u:domestic` for that comparison. A jurisdiction function may still appear in the same context when the rule applies only to suppliers, buyers or a domestic pair of a given country.
+
+== Identifier-format rules
+
+Identifier-format rules stay on the identifier prefix or `schemeID`. They are not national-jurisdiction rules. The identifier is checked because of its own country prefix or scheme, not because the supplier or customer is in that country.
+
+== Other-country tests
+
+The test that a rule does not affect other countries must include VAT country A with postal country B, in both directions, for invoice and credit note. A document where every country field is foreign is not sufficient.
+
+.Minimum cross-border matrix for a supplier-jurisdiction rule of country A
+[cols="1,1,1,1", options="header"]
+|===
+|Test |Supplier VAT |Seller postal |Expected
+|Domestic |A |A |Rule may fire
+|VAT A, postal B |A |B |Supplier rules of A fire; supplier rules of B do not
+|VAT B, postal A |B |A |Supplier rules of B fire; supplier rules of A do not
+|Fully foreign |B |B |Rules of A do not fire
+|===

@@ -1,0 +1,30 @@
+= Version 3.1.1
+[horizontal]
+Release date:: TBD
+
+== Changes to BIS document
+
+* Added a cross-border chapter to the national-rules methodology. Seller jurisdiction and seller postal address are different facts. A rule for a country's suppliers calls `u:supplier`. A buyer rule calls `u:customer`. A domestic rule calls `u:domestic`. A rule about the address itself compares the postal country in that rule.
+* `$customerCountry` is documented as buyer VAT prefix (BT-48), then buyer postal country (BT-55). `$supplierCountry` is unchanged: seller VAT prefix (BT-31), then tax representative VAT prefix (BT-63), then seller postal country (BT-40).
+* The other-country test-file requirement now includes VAT country A with postal country B, in both directions, for invoice and credit note. A document where every country field is foreign is not sufficient.
+* The national-rules appendix in the BIS states that seller country follows that methodology when the VAT country and the postal country differ.
+
+== Changes to Country-Specific Rules
+
+National rules that apply to a country's suppliers or to a domestic pair now use `u:supplier`, `u:customer` and `u:domestic`. Those functions read `$supplierCountry` and `$customerCountry`. They do not read the postal address on their own. Identifier-format rules (PEPPOL-COMMON) are unchanged: they still key off the identifier prefix or `schemeID`.
+
+A seller with VAT country A and postal country B therefore runs the supplier rules of A, not the supplier rules of B. In 3.1.0 the Dutch, Danish, Icelandic, Swedish and German rules keyed off the postal address, so that document could run B's rules as well, or instead.
+
+* Netherlands: NL-R-001, NL-R-002, NL-R-003, NL-R-007 and NL-R-009 use `u:supplier('NL')`. NL-R-004, NL-R-005 and NL-R-008 use `u:domestic('NL')`. NL-R-006 still requires the tax representative's own country code (BT-69) to be NL, in addition to `u:supplier('NL')`. UBL and CII. Example `rules/examples/supplier-no-vat-postal-nl.xml` has seller VAT prefix NO and seller postal country NL; Dutch supplier rules do not run.
+* Denmark: DK-R-002, DK-R-014 and DK-R-016 use `u:supplier('DK')`. Contexts that also required the buyer to be Danish use `u:domestic('DK')`. Country comparison is normalized and upper-cased. UBL and CII.
+* Iceland: supplier-only rules use `u:supplier('IS')`. IS-R-004 and IS-R-005 use `u:domestic('IS')`. Country comparison is normalized and upper-cased. UBL only.
+* Sweden: SE-R-001, SE-R-002, SE-R-003, SE-R-004, SE-R-005, SE-R-013 and the payment warnings SE-R-007 to SE-R-011 use `u:supplier('SE')`. SE-R-006 and SE-R-012 use `u:domestic('SE')`. SE-R-001 and SE-R-002 no longer add a separate VAT-prefix test; `u:supplier('SE')` already requires a Swedish seller jurisdiction. UBL and CII.
+* Germany: the DE-R rules use `u:domestic('DE')`. "Located in Germany" is seller and buyer jurisdiction, not both postal addresses. UBL only.
+* Norway and Italy: same meaning as 3.1.0 (`$supplierCountry` equal to NO or IT). The contexts now call `u:supplier('NO')` and `u:supplier('IT')`. UBL and CII.
+* Greece: sender rules use `u:supplier(('GR', 'EL'))`. Receiver rules use `u:customer(('GR', 'EL'))`. Domestic Greek rules use `u:domestic(('GR', 'EL'))`. GR-R-009 uses the supplier function, so a Greek tax representative counts. MARK rules GR-R-004-1, GR-S-008-1, GR-R-008-2 and GR-R-004-2 still require seller postal country GR in addition to a Greek supplier. UBL only.
+* Slovakia: SK-R-001 uses `u:domestic('SK')`, same meaning as 3.1.0. SK-R-002 to SK-R-007 stay on both postal addresses. They remain warnings and become fatal in the May 2027 release. UBL only.
+
+== EN 16931 schematrons updated
+
+* PEPPOL-EN16931-R002 allows more than one document-level note when both parties are German by jurisdiction (`u:domestic('DE')`). The same exception now applies in CII. UBL and CII.
+* PEPPOL-EN16931-P0112 uses `u:domestic('DE')` and `u:domestic('SK')`. Invoice type codes 326 and 389 remain allowed only for a domestic German pair. Invoice type code 384 remains allowed for a domestic German pair or a domestic Slovak pair. The German branch no longer keys off both postal addresses. UBL only.

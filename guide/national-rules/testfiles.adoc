@@ -6,4 +6,4 @@ Test files for each national rules must be present in the deliverable from the P
 
 The test files should include both positive and negative tests, meaning tests that both fire the rule, and tests where the rule is not fired.
 
-All rules must have at least one test where it is demonstrated that the rule(s) do not fire for other countries.
+All rules must have at least one test where it is demonstrated that the rule(s) do not fire for other countries. That other-country test must include VAT country A with postal country B, in both directions, for invoice and credit note. See <<cross-border>>. A document where every country field is foreign is not sufficient.

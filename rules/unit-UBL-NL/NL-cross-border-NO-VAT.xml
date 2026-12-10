@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testSet xmlns="http://difi.no/xsd/vefa/validator/1.0" configuration="peppolbis-en16931-base-3.0-ubl">
+  <assert>
+    <description>Dutch supplier rules follow seller VAT, not seller postal country. VAT NO with postal NL must not fire. VAT NL with postal NO must fire when the legal identifier is not a KVK or OIN and payment means are missing.</description>
+    <scope>NL-R-003</scope>
+    <scope>NL-R-007</scope>
+  </assert>
+  <test>
+    <assert>
+      <!-- VAT NO, postal NL: Dutch supplier rules must not fire. -->
+      <success>NL-R-003</success>
+      <success>NL-R-007</success>
+    </assert>
+    <Invoice xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+      xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+      xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
+      <cac:AccountingSupplierParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cbc:StreetName>Kanaalstraat 12</cbc:StreetName>
+            <cbc:CityName>Maasbrug</cbc:CityName>
+            <cbc:PostalZone>1234 AB</cbc:PostalZone>
+            <cac:Country>
+              <cbc:IdentificationCode>NL</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NO123456785MVA</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+          <cac:PartyLegalEntity>
+            <cbc:RegistrationName>Nordic Paper Trading B.V.</cbc:RegistrationName>
+            <cbc:CompanyID>123456785</cbc:CompanyID>
+          </cac:PartyLegalEntity>
+        </cac:Party>
+      </cac:AccountingSupplierParty>
+      <cac:AccountingCustomerParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cac:Country>
+              <cbc:IdentificationCode>NO</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NO987654325MVA</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+        </cac:Party>
+      </cac:AccountingCustomerParty>
+      <cac:LegalMonetaryTotal>
+        <cbc:PayableAmount currencyID="NOK">36546.25</cbc:PayableAmount>
+      </cac:LegalMonetaryTotal>
+    </Invoice>
+  </test>
+  <test>
+    <assert>
+      <!-- Credit note, VAT NO, postal NL: Dutch supplier rules must not fire. -->
+      <success>NL-R-003</success>
+      <success>NL-R-007</success>
+    </assert>
+    <CreditNote xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+      xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+      xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2">
+      <cac:AccountingSupplierParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cbc:StreetName>Kanaalstraat 12</cbc:StreetName>
+            <cbc:CityName>Maasbrug</cbc:CityName>
+            <cbc:PostalZone>1234 AB</cbc:PostalZone>
+            <cac:Country>
+              <cbc:IdentificationCode>NL</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NO123456785MVA</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+          <cac:PartyLegalEntity>
+            <cbc:RegistrationName>Nordic Paper Trading B.V.</cbc:RegistrationName>
+            <cbc:CompanyID>123456785</cbc:CompanyID>
+          </cac:PartyLegalEntity>
+        </cac:Party>
+      </cac:AccountingSupplierParty>
+      <cac:AccountingCustomerParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cac:Country>
+              <cbc:IdentificationCode>NO</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NO987654325MVA</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+        </cac:Party>
+      </cac:AccountingCustomerParty>
+      <cac:LegalMonetaryTotal>
+        <cbc:PayableAmount currencyID="NOK">-36546.25</cbc:PayableAmount>
+      </cac:LegalMonetaryTotal>
+    </CreditNote>
+  </test>
+  <test>
+    <assert>
+      <!-- VAT NL, postal NO: Dutch supplier rules must fire. -->
+      <error>NL-R-003</error>
+      <error>NL-R-007</error>
+    </assert>
+    <Invoice xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+      xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+      xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
+      <cac:AccountingSupplierParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cbc:StreetName>Storgata 1</cbc:StreetName>
+            <cbc:CityName>Oslo</cbc:CityName>
+            <cbc:PostalZone>0155</cbc:PostalZone>
+            <cac:Country>
+              <cbc:IdentificationCode>NO</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NL123456789B01</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+          <cac:PartyLegalEntity>
+            <cbc:RegistrationName>Holland Paper Trading AS</cbc:RegistrationName>
+            <cbc:CompanyID>123456785</cbc:CompanyID>
+          </cac:PartyLegalEntity>
+        </cac:Party>
+      </cac:AccountingSupplierParty>
+      <cac:AccountingCustomerParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cac:Country>
+              <cbc:IdentificationCode>NO</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NO987654325MVA</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+        </cac:Party>
+      </cac:AccountingCustomerParty>
+      <cac:LegalMonetaryTotal>
+        <cbc:PayableAmount currencyID="EUR">36546.25</cbc:PayableAmount>
+      </cac:LegalMonetaryTotal>
+    </Invoice>
+  </test>
+  <test>
+    <assert>
+      <!-- Credit note, VAT NL, postal NO: Dutch supplier rules must fire. -->
+      <error>NL-R-003</error>
+      <error>NL-R-007</error>
+    </assert>
+    <CreditNote xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+      xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+      xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2">
+      <cac:AccountingSupplierParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cbc:StreetName>Storgata 1</cbc:StreetName>
+            <cbc:CityName>Oslo</cbc:CityName>
+            <cbc:PostalZone>0155</cbc:PostalZone>
+            <cac:Country>
+              <cbc:IdentificationCode>NO</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NL123456789B01</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+          <cac:PartyLegalEntity>
+            <cbc:RegistrationName>Holland Paper Trading AS</cbc:RegistrationName>
+            <cbc:CompanyID>123456785</cbc:CompanyID>
+          </cac:PartyLegalEntity>
+        </cac:Party>
+      </cac:AccountingSupplierParty>
+      <cac:AccountingCustomerParty>
+        <cac:Party>
+          <cac:PostalAddress>
+            <cac:Country>
+              <cbc:IdentificationCode>NO</cbc:IdentificationCode>
+            </cac:Country>
+          </cac:PostalAddress>
+          <cac:PartyTaxScheme>
+            <cbc:CompanyID>NO987654325MVA</cbc:CompanyID>
+            <cac:TaxScheme>
+              <cbc:ID>VAT</cbc:ID>
+            </cac:TaxScheme>
+          </cac:PartyTaxScheme>
+        </cac:Party>
+      </cac:AccountingCustomerParty>
+      <cac:LegalMonetaryTotal>
+        <cbc:PayableAmount currencyID="EUR">-36546.25</cbc:PayableAmount>
+      </cac:LegalMonetaryTotal>
+    </CreditNote>
+  </test>
+</testSet>
