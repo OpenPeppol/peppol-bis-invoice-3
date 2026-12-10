@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testSet xmlns="http://difi.no/xsd/vefa/validator/1.0" configuration="peppolbis-en16931-base-3.0-cii">
+  <assert>
+    <description>Dutch supplier rules follow seller VAT, not seller postal country. VAT NO with postal NL must not fire. VAT NL with postal NO must fire when the legal identifier is not a KVK or OIN and payment means are missing.</description>
+    <scope>NL-R-003</scope>
+    <scope>NL-R-007</scope>
+  </assert>
+  <test>
+    <assert>
+      <!-- VAT NO, postal NL: Dutch supplier rules must not fire. -->
+      <success>NL-R-003</success>
+      <success>NL-R-007</success>
+    </assert>
+    <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+      xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+      xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+      <rsm:ExchangedDocument>
+        <ram:TypeCode>380</ram:TypeCode>
+      </rsm:ExchangedDocument>
+      <rsm:SupplyChainTradeTransaction>
+        <ram:ApplicableHeaderTradeAgreement>
+          <ram:SellerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:LineOne>Kanaalstraat 12</ram:LineOne>
+              <ram:CityName>Maasbrug</ram:CityName>
+              <ram:PostcodeCode>1234 AB</ram:PostcodeCode>
+              <ram:CountryID>NL</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NO123456785MVA</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+            <ram:SpecifiedLegalOrganization>
+              <ram:ID>123456785</ram:ID>
+            </ram:SpecifiedLegalOrganization>
+          </ram:SellerTradeParty>
+          <ram:BuyerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:CountryID>NO</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NO987654325MVA</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+          </ram:BuyerTradeParty>
+        </ram:ApplicableHeaderTradeAgreement>
+        <ram:ApplicableHeaderTradeSettlement>
+          <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+            <ram:DuePayableAmount>36546.25</ram:DuePayableAmount>
+          </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        </ram:ApplicableHeaderTradeSettlement>
+      </rsm:SupplyChainTradeTransaction>
+    </rsm:CrossIndustryInvoice>
+  </test>
+  <test>
+    <assert>
+      <!-- Credit note, VAT NO, postal NL: Dutch supplier rules must not fire. -->
+      <success>NL-R-003</success>
+      <success>NL-R-007</success>
+    </assert>
+    <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+      xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+      xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+      <rsm:ExchangedDocument>
+        <ram:TypeCode>381</ram:TypeCode>
+      </rsm:ExchangedDocument>
+      <rsm:SupplyChainTradeTransaction>
+        <ram:ApplicableHeaderTradeAgreement>
+          <ram:SellerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:LineOne>Kanaalstraat 12</ram:LineOne>
+              <ram:CityName>Maasbrug</ram:CityName>
+              <ram:PostcodeCode>1234 AB</ram:PostcodeCode>
+              <ram:CountryID>NL</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NO123456785MVA</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+            <ram:SpecifiedLegalOrganization>
+              <ram:ID>123456785</ram:ID>
+            </ram:SpecifiedLegalOrganization>
+          </ram:SellerTradeParty>
+          <ram:BuyerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:CountryID>NO</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NO987654325MVA</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+          </ram:BuyerTradeParty>
+        </ram:ApplicableHeaderTradeAgreement>
+        <ram:ApplicableHeaderTradeSettlement>
+          <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+            <ram:DuePayableAmount>-36546.25</ram:DuePayableAmount>
+          </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        </ram:ApplicableHeaderTradeSettlement>
+      </rsm:SupplyChainTradeTransaction>
+    </rsm:CrossIndustryInvoice>
+  </test>
+  <test>
+    <assert>
+      <!-- VAT NL, postal NO: Dutch supplier rules must fire. -->
+      <error>NL-R-003</error>
+      <error>NL-R-007</error>
+    </assert>
+    <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+      xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+      xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+      <rsm:ExchangedDocument>
+        <ram:TypeCode>380</ram:TypeCode>
+      </rsm:ExchangedDocument>
+      <rsm:SupplyChainTradeTransaction>
+        <ram:ApplicableHeaderTradeAgreement>
+          <ram:SellerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:LineOne>Storgata 1</ram:LineOne>
+              <ram:CityName>Oslo</ram:CityName>
+              <ram:PostcodeCode>0155</ram:PostcodeCode>
+              <ram:CountryID>NO</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NL123456789B01</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+            <ram:SpecifiedLegalOrganization>
+              <ram:ID>123456785</ram:ID>
+            </ram:SpecifiedLegalOrganization>
+          </ram:SellerTradeParty>
+          <ram:BuyerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:CountryID>NO</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NO987654325MVA</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+          </ram:BuyerTradeParty>
+        </ram:ApplicableHeaderTradeAgreement>
+        <ram:ApplicableHeaderTradeSettlement>
+          <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+            <ram:DuePayableAmount>36546.25</ram:DuePayableAmount>
+          </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        </ram:ApplicableHeaderTradeSettlement>
+      </rsm:SupplyChainTradeTransaction>
+    </rsm:CrossIndustryInvoice>
+  </test>
+  <test>
+    <assert>
+      <!-- Credit note, VAT NL, postal NO: Dutch supplier rules must fire. -->
+      <error>NL-R-003</error>
+      <error>NL-R-007</error>
+    </assert>
+    <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+      xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+      xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+      <rsm:ExchangedDocument>
+        <ram:TypeCode>381</ram:TypeCode>
+      </rsm:ExchangedDocument>
+      <rsm:SupplyChainTradeTransaction>
+        <ram:ApplicableHeaderTradeAgreement>
+          <ram:SellerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:LineOne>Storgata 1</ram:LineOne>
+              <ram:CityName>Oslo</ram:CityName>
+              <ram:PostcodeCode>0155</ram:PostcodeCode>
+              <ram:CountryID>NO</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NL123456789B01</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+            <ram:SpecifiedLegalOrganization>
+              <ram:ID>123456785</ram:ID>
+            </ram:SpecifiedLegalOrganization>
+          </ram:SellerTradeParty>
+          <ram:BuyerTradeParty>
+            <ram:PostalTradeAddress>
+              <ram:CountryID>NO</ram:CountryID>
+            </ram:PostalTradeAddress>
+            <ram:SpecifiedTaxRegistration>
+              <ram:ID schemeID="VA">NO987654325MVA</ram:ID>
+            </ram:SpecifiedTaxRegistration>
+          </ram:BuyerTradeParty>
+        </ram:ApplicableHeaderTradeAgreement>
+        <ram:ApplicableHeaderTradeSettlement>
+          <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+            <ram:DuePayableAmount>-36546.25</ram:DuePayableAmount>
+          </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        </ram:ApplicableHeaderTradeSettlement>
+      </rsm:SupplyChainTradeTransaction>
+    </rsm:CrossIndustryInvoice>
+  </test>
+</testSet>

@@ -49,12 +49,6 @@ Last update: 2026 November release 3.1.0.
 		upper-case(normalize-space(/*/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode))
 		else
 		'XX'" />
-  <!-- -->
-  <let name="supplierCountryIsDE"
-    value="(upper-case(normalize-space(/*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)) = 'DE')" />
-  <let name="customerCountryIsDE"
-    value="(upper-case(normalize-space(/*/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)) = 'DE')" />
-
   <let name="documentCurrencyCode" value="/*/cbc:DocumentCurrencyCode" />
   <!-- Functions -->
   <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:gln" as="xs:boolean">
@@ -293,6 +287,26 @@ Last update: 2026 November release 3.1.0.
       </otherwise>
     </choose>
   </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:inCountry" as="xs:boolean">
+    <param name="actual" as="xs:string?"/>
+    <param name="countries" as="xs:string*"/>
+    <variable name="expected" select="
+      for $c in $countries
+      return upper-case(normalize-space($c))[. != '' and . != 'XX']"/>
+    <sequence select="exists($expected) and upper-case(normalize-space(string(($actual)[1]))) = $expected"/>
+  </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:supplier" as="xs:boolean">
+    <param name="countries" as="xs:string*"/>
+    <sequence select="u:inCountry($supplierCountry, $countries)"/>
+  </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:customer" as="xs:boolean">
+    <param name="countries" as="xs:string*"/>
+    <sequence select="u:inCountry($customerCountry, $countries)"/>
+  </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:domestic" as="xs:boolean">
+    <param name="countries" as="xs:string*"/>
+    <sequence select="u:supplier($countries) and u:customer($countries)"/>
+  </function>
   <!-- Empty elements -->
   <pattern>
     <rule context="//*[not(*) and not(normalize-space())]">
@@ -328,7 +342,7 @@ Last update: 2026 November release 3.1.0.
       <assert id="PEPPOL-EN16931-R007" test="$profile != 'Unknown'" flag="fatal">[PEPPOL-EN16931-R007]-Business
         process MUST have an approved identifier.</assert>
       <assert id="PEPPOL-EN16931-R002"
-        test="count(cbc:Note) &lt;= 1 or ($supplierCountryIsDE and $customerCountryIsDE)"
+        test="count(cbc:Note) &lt;= 1 or u:domestic('DE')"
         flag="fatal">[PEPPOL-EN16931-R002]-No more than one note is allowed on document level,
         unless both the buyer and seller are German organizations.</assert>
       <assert id="PEPPOL-EN16931-R003" test="cbc:BuyerReference or cac:OrderReference/cbc:ID"
@@ -654,7 +668,7 @@ correct format.
   </pattern>
   <pattern>
     <!-- NORWAY -->
-    <rule context="cac:AccountingSupplierParty/cac:Party[$supplierCountry = 'NO']">
+    <rule context="cac:AccountingSupplierParty/cac:Party[u:supplier('NO')]">
       <assert id="NO-R-002"
         test="normalize-space(cac:PartyTaxScheme[normalize-space(cac:TaxScheme/cbc:ID) = 'TAX']/cbc:CompanyID) = 'Foretaksregisteret'"
         flag="warning">[NO-R-002]-For Norwegian suppliers, most invoice issuers are required to
@@ -671,13 +685,9 @@ correct format.
   </pattern>
   <!-- DENMARK -->
   <pattern>
-    <let name="DKSupplierCountry"
-      value="concat(ubl-creditnote:CreditNote/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode, ubl-invoice:Invoice/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)" />
-    <let name="DKCustomerCountry"
-      value="concat(ubl-creditnote:CreditNote/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode, ubl-invoice:Invoice/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)" />
     <!-- Document level -->
     <rule
-      context="ubl-creditnote:CreditNote[$DKSupplierCountry = 'DK'] | ubl-invoice:Invoice[$DKSupplierCountry = 'DK']">
+      context="ubl-creditnote:CreditNote[u:supplier('DK')] | ubl-invoice:Invoice[u:supplier('DK')]">
       <assert id="DK-R-002"
         test="(normalize-space(cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity/cbc:CompanyID/text()) != '')"
         flag="fatal">[DK-R-002]-Danish suppliers MUST provide legal entity (CVR-number)</assert>
@@ -688,14 +698,14 @@ correct format.
         flag="fatal">[DK-R-014]-For Danish Suppliers it is mandatory to specify schemeID as "0184"
         (DK CVR-number) when PartyLegalEntity/CompanyID is used for AccountingSupplierParty</assert>
       <assert id="DK-R-016"
-        test="not((boolean(/ubl-creditnote:CreditNote) and ($DKCustomerCountry = 'DK'))
+        test="not((boolean(/ubl-creditnote:CreditNote) and u:customer('DK'))
 						and (number(cac:LegalMonetaryTotal/cbc:PayableAmount/text()) &lt; 0)
 						)"
         flag="fatal">[DK-R-016]-For Danish Suppliers, a Credit note cannot have a negative total
         (PayableAmount)</assert>
     </rule>
     <rule
-      context="ubl-creditnote:CreditNote[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification | ubl-creditnote:CreditNote[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification | ubl-invoice:Invoice[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification | ubl-invoice:Invoice[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification">
+      context="ubl-creditnote:CreditNote[u:domestic('DK')]/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification | ubl-creditnote:CreditNote[u:domestic('DK')]/cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification | ubl-invoice:Invoice[u:domestic('DK')]/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification | ubl-invoice:Invoice[u:domestic('DK')]/cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification">
       <assert id="DK-R-013"
         test="not((boolean(cbc:ID))
 						 and (normalize-space(cbc:ID/@schemeID) = '')
@@ -704,7 +714,7 @@ correct format.
         PartyIdentification/ID is used for AccountingCustomerParty or AccountingSupplierParty</assert>
     </rule>
     <rule
-      context="ubl-invoice:Invoice[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:PaymentMeans">
+      context="ubl-invoice:Invoice[u:domestic('DK')]/cac:PaymentMeans">
       <assert id="DK-R-005"
         test="contains(' 1 10 31 42 48 49 50 58 59 93 97 ', concat(' ', cbc:PaymentMeansCode, ' '))"
         flag="fatal">[DK-R-005]-For Danish suppliers the following Payment means codes are allowed:
@@ -765,7 +775,7 @@ correct format.
         when payment Method equals 93 (FIK)</assert>
     </rule>
     <rule
-      context="ubl-creditnote:CreditNote[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:AccountingCustomerParty/cac:Party | ubl-invoice:Invoice[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:AccountingCustomerParty/cac:Party">
+      context="ubl-creditnote:CreditNote[u:domestic('DK')]/cac:AccountingCustomerParty/cac:Party | ubl-invoice:Invoice[u:domestic('DK')]/cac:AccountingCustomerParty/cac:Party">
       <assert id="DK-R-017"
         test="not(((boolean(cac:PartyLegalEntity/cbc:CompanyID)) and (normalize-space(cac:PartyLegalEntity/cbc:CompanyID/@schemeID) != '0184')))"
         flag="fatal">[DK-R-017]-For Danish Customers it is mandatory to specify schemeID as "0184"
@@ -773,7 +783,7 @@ correct format.
     </rule>
     <!-- Line level -->
     <rule
-      context="ubl-creditnote:CreditNote[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:CreditNoteLine | ubl-invoice:Invoice[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/cac:InvoiceLine">
+      context="ubl-creditnote:CreditNote[u:domestic('DK')]/cac:CreditNoteLine | ubl-invoice:Invoice[u:domestic('DK')]/cac:InvoiceLine">
       <assert id="DK-R-003"
         test="not((cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode/@listID = 'TST')
 						and not((cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode/@listVersionID = '19.05.01')
@@ -786,7 +796,7 @@ correct format.
         version 19.05.01 or 26.08.01 MUST be used.</assert>
     </rule>
     <!-- Mix level -->
-    <rule context="cac:AllowanceCharge[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']">
+    <rule context="cac:AllowanceCharge[u:domestic('DK')]">
       <assert id="DK-R-004"
         test="not((cbc:AllowanceChargeReasonCode = 'ZZZ')
 						and not(((string-length(normalize-space(cbc:AllowanceChargeReason/text())) = 4)
@@ -806,13 +816,13 @@ correct format.
   <!-- ITALY -->
   <pattern>
     <rule
-      context="cac:AccountingSupplierParty/cac:Party[$supplierCountry = 'IT']/cac:PartyTaxScheme[normalize-space(cac:TaxScheme/cbc:ID) != 'VAT']">
+      context="cac:AccountingSupplierParty/cac:Party[u:supplier('IT')]/cac:PartyTaxScheme[normalize-space(cac:TaxScheme/cbc:ID) != 'VAT']">
       <assert id="IT-R-001" test="matches(normalize-space(cbc:CompanyID),'^[A-Z0-9]{11,16}$')"
         flag="fatal">[IT-R-001]-BT-32 (Seller tax registration identifier) - For Italian suppliers
         BT-32 minimum length 11 and maximum length shall be 16. Per i fornitori italiani il BT-32
         deve avere una lunghezza tra 11 e 16 caratteri</assert>
     </rule>
-    <rule context="cac:AccountingSupplierParty/cac:Party[$supplierCountry = 'IT']">
+    <rule context="cac:AccountingSupplierParty/cac:Party[u:supplier('IT')]">
       <assert id="IT-R-002" test="cac:PostalAddress/cbc:StreetName" flag="fatal">[IT-R-002]-BT-35
         (Seller address line 1) - Italian suppliers MUST provide the postal address line 1 - I
         fornitori italiani devono indicare l'indirizzo postale.</assert>
@@ -827,7 +837,7 @@ correct format.
   <!-- SWEDEN -->
   <pattern>
     <rule
-      context="//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE' and cac:PartyTaxScheme[cac:TaxScheme/cbc:ID = 'VAT']/substring(cbc:CompanyID, 1, 2) = 'SE']">
+      context="//cac:AccountingSupplierParty/cac:Party[u:supplier('SE') and cac:PartyTaxScheme[cac:TaxScheme/cbc:ID = 'VAT']]">
       <assert id="SE-R-001"
         test="string-length(normalize-space(cac:PartyTaxScheme[cac:TaxScheme/cbc:ID = 'VAT']/cbc:CompanyID)) = 14"
         flag="fatal">[SE-R-001]-For Swedish suppliers, Swedish VAT-numbers must consist of 14
@@ -838,7 +848,7 @@ correct format.
         trailing 12 characters in numeric form</assert>
     </rule>
     <rule
-      context="//cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity[../cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE' and cbc:CompanyID]">
+      context="//cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity[u:supplier('SE') and cbc:CompanyID]">
       <assert id="SE-R-003" test="string(number(cbc:CompanyID)) != 'NaN'" flag="fatal">[SE-R-003]-Swedish
         organisation numbers SHOULD be numeric.</assert>
       <assert id="SE-R-004" test="string-length(normalize-space(cbc:CompanyID)) = 10" flag="fatal">[SE-R-004]-Swedish
@@ -847,20 +857,20 @@ correct format.
         last digit of a Swedish organization number must be valid according to the Luhn algorithm.</assert>
     </rule>
     <rule
-      context="//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE' and exists(cac:PartyLegalEntity/cbc:CompanyID)]/cac:PartyTaxScheme[normalize-space(upper-case(cac:TaxScheme/cbc:ID)) != 'VAT']/cbc:CompanyID">
+      context="//cac:AccountingSupplierParty/cac:Party[u:supplier('SE') and exists(cac:PartyLegalEntity/cbc:CompanyID)]/cac:PartyTaxScheme[normalize-space(upper-case(cac:TaxScheme/cbc:ID)) != 'VAT']/cbc:CompanyID">
       <assert id="SE-R-005" test="normalize-space(upper-case(.)) = 'GODKÄND FÖR F-SKATT'"
         flag="fatal">[SE-R-005]-For Swedish suppliers, when using Seller tax registration
         identifier, 'Godkänd för F-skatt' must be stated</assert>
     </rule>
     <rule
-      context="//cac:TaxCategory[//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE' and cac:PartyTaxScheme[cac:TaxScheme/cbc:ID = 'VAT']/substring(cbc:CompanyID, 1, 2) = 'SE'] and //cac:AccountingCustomerParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE'] and cbc:ID = 'S'] | //cac:ClassifiedTaxCategory[//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE' and cac:PartyTaxScheme[cac:TaxScheme/cbc:ID = 'VAT']/substring(cbc:CompanyID, 1, 2) = 'SE'] and //cac:AccountingCustomerParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE'] and cbc:ID = 'S']">
+      context="//cac:TaxCategory[u:domestic('SE') and cbc:ID = 'S'] | //cac:ClassifiedTaxCategory[u:domestic('SE') and cbc:ID = 'S']">
       <assert id="SE-R-006"
         test="number(cbc:Percent) = 25 or number(cbc:Percent) = 12 or number(cbc:Percent) = 6"
         flag="fatal">[SE-R-006]-For Swedish suppliers invoicing Swedish buyers, only standard VAT
         rate of 6, 12 or 25 are used</assert>
     </rule>
     <rule
-      context="//cac:PaymentMeans[//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE'] and normalize-space(cbc:PaymentMeansCode) = '30' and normalize-space(cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID) = 'SE:PLUSGIRO']/cac:PayeeFinancialAccount/cbc:ID">
+      context="//cac:PaymentMeans[u:supplier('SE') and normalize-space(cbc:PaymentMeansCode) = '30' and normalize-space(cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID) = 'SE:PLUSGIRO']/cac:PayeeFinancialAccount/cbc:ID">
       <assert id="SE-R-007" test="string(number(normalize-space(.))) != 'NaN'" flag="warning">[SE-R-007]-For
         Swedish suppliers using Plusgiro, the Account ID SHOULD be numeric </assert>
       <assert id="SE-R-010"
@@ -869,7 +879,7 @@ correct format.
         characters</assert>
     </rule>
     <rule
-      context="//cac:PaymentMeans[//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE'] and normalize-space(cbc:PaymentMeansCode) = '30' and normalize-space(cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID) = 'SE:BANKGIRO']/cac:PayeeFinancialAccount/cbc:ID">
+      context="//cac:PaymentMeans[u:supplier('SE') and normalize-space(cbc:PaymentMeansCode) = '30' and normalize-space(cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID) = 'SE:BANKGIRO']/cac:PayeeFinancialAccount/cbc:ID">
       <assert id="SE-R-008" test="string(number(normalize-space(.))) != 'NaN'" flag="warning">[SE-R-008]-For
         Swedish suppliers using Bankgiro, the Account ID SHOULD be numeric </assert>
       <assert id="SE-R-009"
@@ -878,40 +888,26 @@ correct format.
         characters</assert>
     </rule>
     <rule
-      context="//cac:PaymentMeans[//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE'] and (cbc:PaymentMeansCode = normalize-space('50') or cbc:PaymentMeansCode = normalize-space('56'))]">
+      context="//cac:PaymentMeans[u:supplier('SE') and (cbc:PaymentMeansCode = normalize-space('50') or cbc:PaymentMeansCode = normalize-space('56'))]">
       <assert id="SE-R-011" test="false()" flag="warning">[SE-R-011]-For Swedish suppliers using
         Swedish Bankgiro or Plusgiro, the proper way to indicate this is to use Code 30 for
         PaymentMeans and FinancialInstitutionBranch ID with code SE:BANKGIRO or SE:PLUSGIRO</assert>
     </rule>
     <rule
-      context="//cac:PaymentMeans[//cac:AccountingSupplierParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE']  and //cac:AccountingCustomerParty/cac:Party[cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'SE'] and (cbc:PaymentMeansCode = normalize-space('31'))]">
+      context="//cac:PaymentMeans[u:domestic('SE') and (cbc:PaymentMeansCode = normalize-space('31'))]">
       <assert id="SE-R-012" test="false()" flag="warning">[SE-R-012]-For domestic transactions
         between Swedish trading partners, credit transfer SHOULD be indicated by
         PaymentMeansCode="30"</assert>
     </rule>
   </pattern>
   <!-- GREECE -->
-  <!-- General variable for Greek Rules -->
-  <let name="isGreekSender" value="($supplierCountry ='GR') or ($supplierCountry ='EL')" />
-  <let name="isGreekReceiver" value="($customerCountry ='GR') or ($customerCountry ='EL')" />
-  <let name="isGreekSenderandReceiver" value="$isGreekSender and $isGreekReceiver" />
-  <!-- Test only accounting Supplier Country -->
-  <let name="accountingSupplierCountry"
-    value="
-    if (/*/cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme[cac:TaxScheme/cbc:ID = 'VAT']/substring(cbc:CompanyID, 1, 2)) then
-    upper-case(normalize-space(/*/cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme[cac:TaxScheme/cbc:ID = 'VAT']/substring(cbc:CompanyID, 1, 2)))
-    else
-    if (/*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode) then
-    upper-case(normalize-space(/*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode))
-    else
-    'XX'" />
   <!-- Sender Rules -->
   <pattern>
     <let name="dateRegExp" value="'^(0?[1-9]|[12][0-9]|3[01])[-\\/ ]?(0?[1-9]|1[0-2])[-\\/ ]?(19|20)[0-9]{2}'" />
     <let name="tokenizedUblIssueDate" value="tokenize(/*/cbc:IssueDate,'-')" />
     <!-- Invoice ID -->
     <rule
-      context="/ubl-invoice:Invoice/cbc:ID[$isGreekSender] | /ubl-creditnote:CreditNote/cbc:ID[$isGreekSender]">
+      context="/ubl-invoice:Invoice/cbc:ID[u:supplier(('GR', 'EL'))] | /ubl-creditnote:CreditNote/cbc:ID[u:supplier(('GR', 'EL'))]">
       <let name="IdSegments" value="tokenize(.,'\|')" />
       <assert id="GR-R-001-1" test="count($IdSegments) = 6" flag="fatal">[GR-R-001-1]- When the
         Supplier is Greek, the Invoice Id MUST consist of 6 segments</assert>
@@ -933,7 +929,7 @@ correct format.
       <assert id="GR-R-001-6" test="string-length($IdSegments[5]) &gt; 0 " flag="fatal">[GR-R-001-6]-When Supplier is Greek, the Invoice Id fifth segment must not be empty</assert>
       <assert id="GR-R-001-7" test="string-length($IdSegments[6]) &gt; 0 " flag="fatal">[GR-R-001-7]-When Supplier is Greek, the Invoice Id sixth segment must not be empty</assert>
     </rule>
-    <rule context="cac:AccountingSupplierParty[$isGreekSender]/cac:Party">
+    <rule context="cac:AccountingSupplierParty[u:supplier(('GR', 'EL'))]/cac:Party">
       <!-- Supplier Name Mandatory -->
       <assert id="GR-R-002" test="string-length(./cac:PartyName/cbc:Name)&gt;0" flag="fatal">[GR-R-002]-Greek
         Suppliers must provide their full name as they are registered in the Greek Business Registry
@@ -948,14 +944,14 @@ correct format.
     </rule>
     <!-- VAT Number Rules -->
     <rule
-      context="cac:AccountingSupplierParty[$isGreekSender]/cac:Party/cac:PartyTaxScheme[normalize-space(cac:TaxScheme/cbc:ID) = 'VAT']/cbc:CompanyID">
+      context="cac:AccountingSupplierParty[u:supplier(('GR', 'EL'))]/cac:Party/cac:PartyTaxScheme[normalize-space(cac:TaxScheme/cbc:ID) = 'VAT']/cbc:CompanyID">
       <assert id="GR-R-003" test="substring(.,1,2) = 'EL' and u:TinVerification(substring(.,3))"
         flag="fatal">[GR-R-003]-For the Greek Suppliers, the VAT must start with 'EL' and must be a
         valid TIN number</assert>
     </rule>
     <!-- Document Reference Rules (existence of MARK and Invoice Verification URL) -->
     <rule
-      context="/ubl-invoice:Invoice[$isGreekSender and ( /*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'GR')] | /ubl-creditnote:CreditNote[$isGreekSender and ( /*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'GR')]">
+      context="/ubl-invoice:Invoice[u:supplier(('GR', 'EL')) and ( /*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'GR')] | /ubl-creditnote:CreditNote[u:supplier(('GR', 'EL')) and ( /*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'GR')]">
       <!-- ΜARK Rules -->
       <assert id="GR-R-004-1"
         test="count(cac:AdditionalDocumentReference[cbc:DocumentDescription = '##M.AR.K##'])=1"
@@ -970,27 +966,27 @@ correct format.
     </rule>
     <!-- MARK Rules -->
     <rule
-      context="cac:AdditionalDocumentReference[$isGreekSender and ( /*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'GR') and cbc:DocumentDescription = '##M.AR.K##']/cbc:ID">
+      context="cac:AdditionalDocumentReference[u:supplier(('GR', 'EL')) and ( /*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode = 'GR') and cbc:DocumentDescription = '##M.AR.K##']/cbc:ID">
       <assert id="GR-R-004-2" test="matches(.,'^[1-9]([0-9]*)')" flag="fatal">[GR-R-004-2]-When
         Supplier is Greek, the MARK Number must be a positive integer</assert>
     </rule>
 
     <!-- Invoice Verification URL Rules -->
     <rule
-      context="cac:AdditionalDocumentReference[$isGreekSender and cbc:DocumentDescription = '##INVOICE|URL##']">
+      context="cac:AdditionalDocumentReference[u:supplier(('GR', 'EL')) and cbc:DocumentDescription = '##INVOICE|URL##']">
       <assert id="GR-R-008-3"
         test="string-length(normalize-space(cac:Attachment/cac:ExternalReference/cbc:URI))&gt;0"
         flag="fatal">[GR-R-008-3]-When Supplier is Greek and the INVOICE URL Document reference
         exists, the External Reference URI MUST be present</assert>
     </rule>
     <!-- Customer Name Mandatory -->
-    <rule context="cac:AccountingCustomerParty[$isGreekSender]/cac:Party">
+    <rule context="cac:AccountingCustomerParty[u:supplier(('GR', 'EL'))]/cac:Party">
       <assert id="GR-R-005" test="string-length(./cac:PartyName/cbc:Name)&gt;0" flag="fatal">[GR-R-005]-Greek
         Suppliers must provide the full name of the buyer</assert>
     </rule>
     <!-- Endpoint Rules -->
     <rule
-      context="cac:AccountingSupplierParty/cac:Party[$accountingSupplierCountry='GR' or $accountingSupplierCountry='EL']/cbc:EndpointID">
+      context="cac:AccountingSupplierParty/cac:Party[u:supplier(('GR', 'EL'))]/cbc:EndpointID">
       <assert id="GR-R-009" test="./@schemeID='9933' and u:TinVerification(.)" flag="fatal">[GR-R-009]-Greek
         suppliers that send an invoice through the PEPPOL network must use a correct TIN number as
         an electronic address according to PEPPOL Electronic Address Identifier scheme (schemeID
@@ -1000,7 +996,7 @@ correct format.
   <!-- Greek Sender and Greek Receiver rules -->
   <pattern>
     <!-- VAT Number Rules -->
-    <rule context="cac:AccountingCustomerParty[$isGreekSenderandReceiver]/cac:Party">
+    <rule context="cac:AccountingCustomerParty[u:domestic(('GR', 'EL'))]/cac:Party">
       <assert id="GR-R-006"
         test="count(cac:PartyTaxScheme[normalize-space(cac:TaxScheme/cbc:ID) = 'VAT']/cbc:CompanyID)=1 and
 				                        substring(cac:PartyTaxScheme[normalize-space(cac:TaxScheme/cbc:ID) = 'VAT']/cbc:CompanyID,1,2) = 'EL' and
@@ -1009,7 +1005,7 @@ correct format.
         buyer is Greek </assert>
     </rule>
     <!-- Endpoint Rules -->
-    <rule context="cac:AccountingCustomerParty[$isGreekSenderandReceiver]/cac:Party/cbc:EndpointID">
+    <rule context="cac:AccountingCustomerParty[u:domestic(('GR', 'EL'))]/cac:Party/cbc:EndpointID">
       <assert id="GR-R-010" test="./@schemeID='9933' and u:TinVerification(.)" flag="fatal">[GR-R-010]-Greek
         Suppliers that send an invoice through the PEPPOL network to a greek buyer must use a
         correct TIN number as an electronic address according to PEPPOL Electronic Address
@@ -1018,12 +1014,8 @@ correct format.
   </pattern>
   <!-- ICELAND -->
   <pattern>
-    <let name="SupplierCountry"
-      value="concat(ubl-creditnote:CreditNote/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode, ubl-invoice:Invoice/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)" />
-    <let name="CustomerCountry"
-      value="concat(ubl-creditnote:CreditNote/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode, ubl-invoice:Invoice/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)" />
     <rule
-      context="ubl-creditnote:CreditNote[$SupplierCountry = 'IS'] | ubl-invoice:Invoice[$SupplierCountry = 'IS']">
+      context="ubl-creditnote:CreditNote[u:supplier('IS')] | ubl-invoice:Invoice[u:supplier('IS')]">
       <assert id="IS-R-001"
         test="( ( not(contains(normalize-space(cbc:InvoiceTypeCode),' ')) and contains( ' 380 381 ',concat(' ',normalize-space(cbc:InvoiceTypeCode),' ') ) ) ) or ( ( not(contains(normalize-space(cbc:CreditNoteTypeCode),' ')) and contains( ' 380 381 ',concat(' ',normalize-space(cbc:CreditNoteTypeCode),' ') ) ) )"
         flag="warning">[IS-R-001]-If seller is icelandic then invoice type SHOULD be 380 or 381 — Ef
@@ -1070,7 +1062,7 @@ correct format.
         ef eindagi er til staðar.</assert>
     </rule>
     <rule
-      context="ubl-creditnote:CreditNote[$SupplierCountry = 'IS' and $CustomerCountry = 'IS']/cac:AccountingCustomerParty | ubl-invoice:Invoice[$SupplierCountry = 'IS' and $CustomerCountry = 'IS']/cac:AccountingCustomerParty">
+      context="ubl-creditnote:CreditNote[u:domestic('IS')]/cac:AccountingCustomerParty | ubl-invoice:Invoice[u:domestic('IS')]/cac:AccountingCustomerParty">
       <assert id="IS-R-004"
         test="exists(cac:Party/cac:PartyLegalEntity/cbc:CompanyID) and cac:Party/cac:PartyLegalEntity/cbc:CompanyID/@schemeID = '0196'"
         flag="fatal">[IS-R-004]-If seller and buyer are icelandic then the invoice shall contain the
@@ -1085,13 +1077,7 @@ correct format.
   </pattern>
   <!-- NETHERLANDS -->
   <pattern>
-    <let name="supplierCountryIsNL"
-      value="(upper-case(normalize-space(/*/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)) = 'NL')" />
-    <let name="customerCountryIsNL"
-      value="(upper-case(normalize-space(/*/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode)) = 'NL')" />
-    <let name="taxRepresentativeCountryIsNL"
-      value="(upper-case(normalize-space(/*/cac:TaxRepresentativeParty/cac:PostalAddress/cac:Country/cbc:IdentificationCode)) = 'NL')" />
-    <rule context="cbc:CreditNoteTypeCode[$supplierCountryIsNL]">
+    <rule context="cbc:CreditNoteTypeCode[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-9
        This rule has changed: since 384 is not an allowed invoice type code in PEPPOL BIS,
        this rule now only applies to credit notes
@@ -1101,7 +1087,7 @@ correct format.
         the document MUST contain an invoice reference
         (cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID)</assert>
     </rule>
-    <rule context="cac:AccountingSupplierParty/cac:Party/cac:PostalAddress[$supplierCountryIsNL]">
+    <rule context="cac:AccountingSupplierParty/cac:Party/cac:PostalAddress[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-3 -->
       <assert id="NL-R-002" test="cbc:StreetName and cbc:CityName and cbc:PostalZone" flag="fatal">[NL-R-002]-For
         suppliers in the Netherlands the supplier's address
@@ -1109,7 +1095,7 @@ correct format.
         (cbc:StreetName), city (cbc:CityName) and post code (cbc:PostalZone)</assert>
     </rule>
     <rule
-      context="cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity/cbc:CompanyID[$supplierCountryIsNL]">
+      context="cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity/cbc:CompanyID[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-1 -->
       <assert id="NL-R-003"
         test="(contains(concat(' ', string-join(@schemeID, ' '), ' '), ' 0106 ') or contains(concat(' ', string-join(@schemeID, ' '), ' '), ' 0190 ')) and (normalize-space(.) != '')"
@@ -1117,7 +1103,7 @@ correct format.
         be either a KVK or OIN number (schemeID 0106 or 0190)</assert>
     </rule>
     <rule
-      context="cac:AccountingCustomerParty/cac:Party/cac:PostalAddress[$supplierCountryIsNL and $customerCountryIsNL]">
+      context="cac:AccountingCustomerParty/cac:Party/cac:PostalAddress[u:domestic('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-4 -->
       <assert id="NL-R-004" test="cbc:StreetName and cbc:CityName and cbc:PostalZone" flag="fatal">[NL-R-004]-For
         suppliers in the Netherlands, if the customer is in the Netherlands, the customer address
@@ -1125,7 +1111,7 @@ correct format.
         (cbc:StreetName), the city (cbc:CityName) and post code (cbc:PostalZone)</assert>
     </rule>
     <rule
-      context="cac:AccountingCustomerParty/cac:Party/cac:PartyLegalEntity/cbc:CompanyID[$supplierCountryIsNL and $customerCountryIsNL]">
+      context="cac:AccountingCustomerParty/cac:Party/cac:PartyLegalEntity/cbc:CompanyID[u:domestic('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-10 -->
       <assert id="NL-R-005"
         test="(contains(concat(' ', string-join(@schemeID, ' '), ' '), ' 0106 ') or contains(concat(' ', string-join(@schemeID, ' '), ' '), ' 0190 ')) and (normalize-space(.) != '')"
@@ -1134,21 +1120,21 @@ correct format.
         (schemeID 0106 or 0190)</assert>
     </rule>
     <rule
-      context="cac:TaxRepresentativeParty/cac:PostalAddress[$supplierCountryIsNL and $taxRepresentativeCountryIsNL]">
+      context="cac:TaxRepresentativeParty/cac:PostalAddress[u:supplier('NL') and upper-case(normalize-space(cac:Country/cbc:IdentificationCode)) = 'NL']">
       <!-- Original rule in NLCIUS: BR-NL-5 -->
       <assert id="NL-R-006" test="cbc:StreetName and cbc:CityName and cbc:PostalZone" flag="fatal">[NL-R-006]-For
         suppliers in the Netherlands, if the fiscal representative is in the Netherlands, the
         representative's address (cac:TaxRepresentativeParty/cac:PostalAddress) MUST contain street
         name (cbc:StreetName), city (cbc:CityName) and post code (cbc:PostalZone)</assert>
     </rule>
-    <rule context="cac:LegalMonetaryTotal[$supplierCountryIsNL]">
+    <rule context="cac:LegalMonetaryTotal[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-11 -->
       <assert id="NL-R-007"
         test="(/ubl-invoice:Invoice and xs:decimal(cbc:PayableAmount) &lt;= 0.0) or (/ubl-creditnote:CreditNote and xs:decimal(cbc:PayableAmount) &gt;= 0.0) or (//cac:PaymentMeans)"
         flag="fatal">[NL-R-007]-For suppliers in the Netherlands, the supplier MUST provide a means
         of payment (cac:PaymentMeans) if the payment is from customer to supplier</assert>
     </rule>
-    <rule context="cac:PaymentMeans[$supplierCountryIsNL and $customerCountryIsNL]">
+    <rule context="cac:PaymentMeans[u:domestic('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-12 -->
       <assert id="NL-R-008"
         test="normalize-space(cbc:PaymentMeansCode) = '30' or
@@ -1161,7 +1147,7 @@ correct format.
         Netherlands, the payment means code (cac:PaymentMeans/cbc:PaymentMeansCode) MUST be one of
         30, 48, 49, 57, 58 or 59</assert>
     </rule>
-    <rule context="cac:OrderLineReference/cbc:LineID[$supplierCountryIsNL]">
+    <rule context="cac:OrderLineReference/cbc:LineID[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-13 -->
       <assert id="NL-R-009" test="exists(/*/cac:OrderReference/cbc:ID)" flag="fatal">[NL-R-009]-For
         suppliers in the Netherlands, if an order line reference (cac:OrderLineReference/cbc:LineID)
@@ -1176,7 +1162,7 @@ correct format.
     <let name="XR-TELEPHONE-REGEX" value="'.*([0-9].*){3,}.*'" />
     <let name="XR-URL-REGEX" value="'^([a-zA-Z])([a-zA-Z0-9+.-])+:.*'" />
     <rule
-      context="(/ubl-invoice:Invoice | /ubl-creditnote:CreditNote)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice | /ubl-creditnote:CreditNote)[u:domestic('DE')]">
       <assert test="cac:PaymentMeans" flag="fatal" id="DE-R-001">[DE-R-001]-If both supplier and
         customer are located in Germany, an invoice shall contain information on "PAYMENT
         INSTRUCTIONS" (BG-16).</assert>
@@ -1251,18 +1237,18 @@ correct format.
 
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:AdditionalDocumentReference/cac:Attachment/cac:ExternalReference | /ubl-creditnote:CreditNote/cac:AdditionalDocumentReference/cac:Attachment/cac:ExternalReference)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:AdditionalDocumentReference/cac:Attachment/cac:ExternalReference | /ubl-creditnote:CreditNote/cac:AdditionalDocumentReference/cac:Attachment/cac:ExternalReference)[u:domestic('DE')]">
       <assert test="matches(normalize-space(cbc:URI), $XR-URL-REGEX)" flag="fatal" id="DE-R-T02">[DE-R-T02]-If both
         supplier and customer are located in Germany, BT-124 "External document location" MUST
         contain an absolute URL with valid scheme.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:AccountingSupplierParty | /ubl-creditnote:CreditNote/cac:AccountingSupplierParty)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:AccountingSupplierParty | /ubl-creditnote:CreditNote/cac:AccountingSupplierParty)[u:domestic('DE')]">
       <assert test="cac:Party/cac:Contact" flag="fatal" id="DE-R-002">[DE-R-002]-If both supplier
         and customer are located in Germany, the group "SELLER CONTACT" (BG-6) shall be provided.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress | /ubl-creditnote:CreditNote/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress | /ubl-creditnote:CreditNote/cac:AccountingSupplierParty/cac:Party/cac:PostalAddress)[u:domestic('DE')]">
       <assert test="cbc:CityName[boolean(normalize-space(.))]" flag="fatal" id="DE-R-003">[DE-R-003]-If
         both supplier and customer are located in Germany, the element "Seller city" (BT-37) shall
         be provided.</assert>
@@ -1271,7 +1257,7 @@ correct format.
         shall be provided.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:AccountingSupplierParty/cac:Party/cac:Contact | /ubl-creditnote:CreditNote/cac:AccountingSupplierParty/cac:Party/cac:Contact)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:AccountingSupplierParty/cac:Party/cac:Contact | /ubl-creditnote:CreditNote/cac:AccountingSupplierParty/cac:Party/cac:Contact)[u:domestic('DE')]">
       <assert test="cbc:Name[boolean(normalize-space(.))]" flag="fatal" id="DE-R-005">[DE-R-005]-If
         both supplier and customer are located in Germany, the element "Seller contact point"
         (BT-41) shall be provided.</assert>
@@ -1292,7 +1278,7 @@ correct format.
         the first or last character.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress | /ubl-creditnote:CreditNote/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress | /ubl-creditnote:CreditNote/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress)[u:domestic('DE')]">
       <assert test="cbc:CityName[boolean(normalize-space(.))]" flag="fatal" id="DE-R-008">[DE-R-008]-If
         both supplier and customer are located in Germany, the element "Buyer city" (BT-52) shall be
         provided.</assert>
@@ -1301,7 +1287,7 @@ correct format.
         shall be provided.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:Delivery/cac:DeliveryLocation/cac:Address | /ubl-creditnote:CreditNote/cac:Delivery/cac:DeliveryLocation/cac:Address)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:Delivery/cac:DeliveryLocation/cac:Address | /ubl-creditnote:CreditNote/cac:Delivery/cac:DeliveryLocation/cac:Address)[u:domestic('DE')]">
       <assert test="cbc:CityName[boolean(normalize-space(.))]" flag="fatal" id="DE-R-010">[DE-R-010]-If
         both supplier and customer are located in Germany, the element "Deliver to city" (BT-77)
         shall be provided if the group "DELIVER TO ADDRESS" (BG-15) is delivered.</assert>
@@ -1310,7 +1296,7 @@ correct format.
         (BT-78) shall be provided if the group "DELIVER TO ADDRESS" (BG-15) is delivered.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('30','58')] | /ubl-creditnote:CreditNote/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('30','58')])[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('30','58')] | /ubl-creditnote:CreditNote/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('30','58')])[u:domestic('DE')]">
       <!-- check for PaymentMeansCode 30 was not added by purpose in 2.1.1. -->
       <assert
         test="not(normalize-space(cbc:PaymentMeansCode) = '58') or                     matches(normalize-space(replace(cac:PayeeFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')), '^[A-Z]{2}[0-9]{2}[a-zA-Z0-9]{0,30}$') and                     xs:integer(string-join(for $cp in string-to-codepoints(concat(substring(normalize-space(replace(cac:PayeeFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')),5),upper-case(substring(normalize-space(replace(cac:PayeeFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')),1,2)),substring(normalize-space(replace(cac:PayeeFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')),3,2))) return  (if($cp &gt; 64) then string($cp - 55) else  string($cp - 48)),'')) mod 97 = 1"
@@ -1326,7 +1312,7 @@ correct format.
         58), BG-18 and BG-19 shall not be provided.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('48','54','55')] |/ubl-creditnote:CreditNote/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('48','54','55')])[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('48','54','55')] |/ubl-creditnote:CreditNote/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = ('48','54','55')])[u:domestic('DE')]">
       <assert test="cac:CardAccount" flag="fatal" id="DE-R-024-1">[DE-R-024-1]-If both supplier and
         customer are located in Germany, and if "Payment means type code" (BT-81) contains a code
         for payment card (48, 54, 55), "PAYMENT CARD INFORMATION" (BG-18) shall be provided.</assert>
@@ -1336,7 +1322,7 @@ correct format.
         55), BG-17 and BG-19 shall not be provided.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = '59'] | /ubl-creditnote:CreditNote/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = '59'])[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = '59'] | /ubl-creditnote:CreditNote/cac:PaymentMeans[normalize-space(cbc:PaymentMeansCode) = '59'])[u:domestic('DE')]">
       <assert
         test="not(normalize-space(cbc:PaymentMeansCode) = '59') or                     matches(normalize-space(replace(cac:PaymentMandate/cac:PayerFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')), '^[A-Z]{2}[0-9]{2}[a-zA-Z0-9]{0,30}$') and                     xs:decimal(string-join(for $cp in string-to-codepoints(concat(substring(normalize-space(replace(cac:PaymentMandate/cac:PayerFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')),5),upper-case(substring(normalize-space(replace(cac:PaymentMandate/cac:PayerFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')),1,2)),substring(normalize-space(replace(cac:PaymentMandate/cac:PayerFinancialAccount/cbc:ID, '([ \n\r\t\s])', '')),3,2))) return  (if($cp &gt; 64) then string($cp - 55) else  string($cp - 48)),'')) mod 97 = 1"
         flag="warning" id="DE-R-020">[DE-R-020]-If both supplier and customer are located in
@@ -1351,7 +1337,7 @@ correct format.
         BG-17 and BG-18 shall not be provided.</assert>
     </rule>
     <rule
-      context="(/ubl-invoice:Invoice/cac:TaxTotal/cac:TaxSubtotal | /ubl-creditnote:CreditNote/cac:TaxTotal/cac:TaxSubtotal)[$supplierCountryIsDE and $customerCountryIsDE]">
+      context="(/ubl-invoice:Invoice/cac:TaxTotal/cac:TaxSubtotal | /ubl-creditnote:CreditNote/cac:TaxTotal/cac:TaxSubtotal)[u:domestic('DE')]">
       <assert test="cac:TaxCategory/cbc:Percent[boolean(normalize-space(.))]" flag="fatal"
         id="DE-R-014">[DE-R-014]-If both supplier and customer are located in Germany, the element
         "VAT category rate" (BT-119) shall be provided.</assert>
@@ -1359,7 +1345,7 @@ correct format.
   </pattern>
   <!-- SLOVAKIA -->
   <pattern>
-    <rule context="ubl-invoice:Invoice[$supplierCountry = 'SK' and $customerCountry = 'SK']">
+    <rule context="ubl-invoice:Invoice[u:domestic('SK')]">
       <assert id="SK-R-001"
         test="not(normalize-space(cbc:InvoiceTypeCode) = '384') or cac:BillingReference"
         flag="warning">[SK-R-001]-If both supplier and customer are located in Slovakia, and if
@@ -1428,7 +1414,7 @@ correct format.
             satisfies normalize-space(text()) = $code)"
         flag="fatal">[PEPPOL-EN16931-P0100]-Invoice type code MUST be set according to the profile.</assert>
       <assert id="PEPPOL-EN16931-P0112"
-        test="not(normalize-space(.) = '326' or normalize-space(.) = '384' or normalize-space(.) = '389') or ($supplierCountryIsDE and $customerCountryIsDE) or (normalize-space(.) = '384' and $supplierCountry = 'SK' and $customerCountry = 'SK')"
+        test="not(normalize-space(.) = '326' or normalize-space(.) = '384' or normalize-space(.) = '389') or u:domestic('DE') or (normalize-space(.) = '384' and u:domestic('SK'))"
         flag="fatal">[PEPPOL-EN16931-P0112]-Invoice type codes 326 and 389 are only allowed when both
         buyer and seller are German organizations. Invoice type code 384 is only allowed when both
         buyer and seller are German organizations or both are Slovak organizations.</assert>

@@ -73,7 +73,7 @@
 
     <test>
         <assert>
-            <success>GR-R-009</success>
+            <error>GR-R-009</error>
         </assert>
         <Invoice xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
             xsi:schemaLocation="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2 "

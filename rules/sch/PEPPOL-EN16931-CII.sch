@@ -37,6 +37,16 @@ Last update: 2026 November release 3.1.0.
                         upper-case(normalize-space(/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:PostalTradeAddress/ram:CountryID))
                     else
                         'XX'" />
+  <let name="customerCountry"
+    value="string((
+		if ((/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[1]/ram:ApplicableHeaderTradeAgreement[1]/ram:BuyerTradeParty[1]/ram:SpecifiedTaxRegistration[ram:ID/@schemeID = 'VA']/substring(ram:ID, 1, 2))[1]) then
+		upper-case(normalize-space(string((/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[1]/ram:ApplicableHeaderTradeAgreement[1]/ram:BuyerTradeParty[1]/ram:SpecifiedTaxRegistration[ram:ID/@schemeID = 'VA']/substring(ram:ID, 1, 2))[1])))
+		else
+		if ((/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID)[1]) then
+		upper-case(normalize-space(string((/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID)[1])))
+		else
+		'XX'
+    )[1])" />
   <!-- -->
   <let name="documentCurrencyCode"
     value="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:InvoiceCurrencyCode" />
@@ -259,6 +269,26 @@ Last update: 2026 November release 3.1.0.
       </otherwise>
     </choose>
   </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:inCountry" as="xs:boolean">
+    <param name="actual" as="xs:string?"/>
+    <param name="countries" as="xs:string*"/>
+    <variable name="expected" select="
+      for $c in $countries
+      return upper-case(normalize-space($c))[. != '' and . != 'XX']"/>
+    <sequence select="exists($expected) and upper-case(normalize-space(string(($actual)[1]))) = $expected"/>
+  </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:supplier" as="xs:boolean">
+    <param name="countries" as="xs:string*"/>
+    <sequence select="u:inCountry($supplierCountry, $countries)"/>
+  </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:customer" as="xs:boolean">
+    <param name="countries" as="xs:string*"/>
+    <sequence select="u:inCountry($customerCountry, $countries)"/>
+  </function>
+  <function xmlns="http://www.w3.org/1999/XSL/Transform" name="u:domestic" as="xs:boolean">
+    <param name="countries" as="xs:string*"/>
+    <sequence select="u:supplier($countries) and u:customer($countries)"/>
+  </function>
 
   <pattern>
     <rule context="rsm:ExchangedDocumentContext">
@@ -310,7 +340,7 @@ Last update: 2026 November release 3.1.0.
     <!-- PEPPOL-EN16931-R051 is obsolete in CII. -->
     <rule context="rsm:ExchangedDocument">
       <assert id="PEPPOL-EN16931-R002"
-        test="count(ram:IncludedNote) &lt;= 1 and not(ram:IncludedNote/ram:SubjectCode)"
+        test="(count(ram:IncludedNote) &lt;= 1 or u:domestic('DE')) and not(ram:IncludedNote/ram:SubjectCode)"
         flag="fatal">[PEPPOL-EN16931-R002]-No more than one note is allowed on document level.</assert>
     </rule>
     <rule context="ram:BuyerTradeParty">
@@ -551,7 +581,7 @@ Last update: 2026 November release 3.1.0.
   <!-- National rules -->
   <pattern>
     <!-- Norway -->
-    <rule context="ram:SellerTradeParty[$supplierCountry = 'NO']">
+    <rule context="ram:SellerTradeParty[u:supplier('NO')]">
       <assert id="NO-R-002"
         test="ram:SpecifiedTaxRegistration/ram:ID[@schemeID = 'FC'][normalize-space(text()) = 'Foretaksregisteret']"
         flag="warning">[NO-R-002]-Most invoice issuers are required to append "Foretaksregisteret"
@@ -569,12 +599,8 @@ Last update: 2026 November release 3.1.0.
   </pattern>
   <!-- DENMARK -->
   <pattern>
-    <let name="DKSupplierCountry"
-      value="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:PostalTradeAddress/ram:CountryID" />
-    <let name="DKCustomerCountry"
-      value="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID" />
     <!-- Document level -->
-    <rule context="rsm:CrossIndustryInvoice[$DKSupplierCountry = 'DK']">
+    <rule context="rsm:CrossIndustryInvoice[u:supplier('DK')]">
       <!--Check
       for Legal entity-->
       <assert id="DK-R-002"
@@ -583,7 +609,7 @@ Last update: 2026 November release 3.1.0.
       <!--Check
       for Non VAT Tax code-->
       <assert id="DK-R-004"
-        test="not((($DKCustomerCountry = 'DK') and (rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge/ram:ReasonCode = 'ZZZ'))
+        test="not((u:customer('DK') and (rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge/ram:ReasonCode = 'ZZZ'))
                               and not ((string-length(normalize-space(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge/ram:Reason/text())) = 4
                                        and number(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge/ram:Reason) &gt;= 0
                                        and number(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeAllowanceCharge/ram:Reason &lt;= 9999)) or
@@ -598,7 +624,7 @@ Last update: 2026 November release 3.1.0.
         Either as the 4-digit Tax category or must include a #, but the # is not allowed as first
         and last character</assert>
       <assert id="DK-R-013"
-        test="not(($DKCustomerCountry = 'DK') and
+        test="not(u:customer('DK') and
                                   ( ((boolean(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:GlobalID))
                                      and (normalize-space(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:GlobalID/@schemeID) = ''))
                                    or
@@ -615,18 +641,18 @@ Last update: 2026 November release 3.1.0.
         flag="fatal">[DK-R-014]-For Danish Suppliers it is mandatory to specify schemeID as "0184"
         when SpecifiedLegalOrganization is used for SellerTradeParty</assert>
       <assert id="DK-R-017"
-        test="not(($DKCustomerCountry = 'DK') and boolean(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:SpecifiedLegalOrganization/ram:ID) and normalize-space(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:SpecifiedLegalOrganization/ram:ID/@schemeID) != '0184')"
+        test="not(u:customer('DK') and boolean(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:SpecifiedLegalOrganization/ram:ID) and normalize-space(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:SpecifiedLegalOrganization/ram:ID/@schemeID) != '0184')"
         flag="fatal">[DK-R-017]-For Danish Customers it is mandatory to specify schemeID as "0184"
         (DK CVR-number) when SpecifiedLegalOrganization is used for BuyerTradeParty</assert>
       <assert id="DK-R-016"
-        test="not((($DKCustomerCountry = 'DK') and (normalize-space(rsm:ExchangedDocument/ram:TypeCode/text()) = '381'))
+        test="not((u:customer('DK') and (normalize-space(rsm:ExchangedDocument/ram:TypeCode/text()) = '381'))
                               and (number(rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount/text()) &lt; 0)
                               )"
         flag="fatal">[DK-R-016]-For Danish Suppliers, a Credit note cannot have a negative total
         (DuePayableAmount)</assert>
     </rule>
     <rule
-      context="rsm:CrossIndustryInvoice[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans">
+      context="rsm:CrossIndustryInvoice[u:domestic('DK')]/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans">
       <assert id="DK-R-005"
         test="(contains(' 1 10 31 42 48 49 50 58 59 93 97 ', concat(' ', ram:TypeCode, ' ')))"
         flag="fatal">[DK-R-005]-For Danish suppliers the following Payment means type codes are
@@ -687,7 +713,7 @@ Last update: 2026 November release 3.1.0.
         "71#1234567890123456" when payment Method equals 93 (FIK)</assert>
     </rule>
     <rule
-      context="rsm:CrossIndustryInvoice[$DKSupplierCountry = 'DK' and $DKCustomerCountry = 'DK']/rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem">
+      context="rsm:CrossIndustryInvoice[u:domestic('DK')]/rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem">
       <!-- Chedk for commodityCode on linelevel -->
       <assert id="DK-R-003"
         test="not((ram:SpecifiedTradeProduct/ram:DesignatedProductClassification/ram:ClassCode/@listID = 'TST')
@@ -703,14 +729,14 @@ Last update: 2026 November release 3.1.0.
   </pattern>
   <!-- Italian rules -->
   <pattern>
-    <rule context="ram:SellerTradeParty[$supplierCountry = 'IT']/ram:SpecifiedTaxRegistration">
+    <rule context="ram:SellerTradeParty[u:supplier('IT')]/ram:SpecifiedTaxRegistration">
       <assert id="IT-R-001"
         test=" ram:ID[normalize-space(@schemeID) !='FC'] or matches(normalize-space(ram:ID[normalize-space(@schemeID) ='FC']) ,'^[A-Z0-9]{11,16}$') "
         flag="fatal"> [IT-R-001]-BT-32 (Seller tax registration identifier) - For Italian suppliers
         BT-32 minimum length 11 and maximum length shall be 16. Per i fornitori italiani il BT-32
         deve avere una lunghezza tra 11 e 16 caratteri</assert>
     </rule>
-    <rule context="ram:SellerTradeParty[$supplierCountry = 'IT']">
+    <rule context="ram:SellerTradeParty[u:supplier('IT')]">
       <assert id="IT-R-002" test="(ram:PostalTradeAddress/ram:LineOne)" flag="fatal">
         [IT-R-002]-BT-35 (Seller address line 1) - Italian suppliers MUST provide the postal address
         line 1 - I fornitori italiani devono indicare l'indirizzo postale.</assert>
@@ -725,7 +751,7 @@ Last update: 2026 November release 3.1.0.
   <!-- Swedish rules -->
   <pattern>
     <rule
-      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE' and ram:SpecifiedTaxRegistration/substring(ram:ID[@schemeID = 'VA'], 1, 2) = 'SE']">
+      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[u:supplier('SE') and ram:SpecifiedTaxRegistration[ram:ID/@schemeID = 'VA']]">
       <assert id="SE-R-001"
         test="string-length(normalize-space(ram:SpecifiedTaxRegistration/ram:ID[@schemeID = 'VA'])) = 14"
         flag="fatal">[SE-R-001]-For Swedish suppliers, Swedish VAT-numbers must consist of 14
@@ -736,7 +762,7 @@ Last update: 2026 November release 3.1.0.
         trailing 12 characters in numeric form</assert>
     </rule>
     <rule
-      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:SpecifiedLegalOrganization[../ram:PostalTradeAddress/ram:CountryID = 'SE' and ram:ID]">
+      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:SpecifiedLegalOrganization[u:supplier('SE') and ram:ID]">
       <assert id="SE-R-003" test="string(number(ram:ID)) != 'NaN'" flag="fatal">[SE-R-003]-Swedish
         organisation numbers SHOULD be numeric.</assert>
       <assert id="SE-R-004" test="string-length(normalize-space(ram:ID)) = 10" flag="fatal">[SE-R-004]-Swedish
@@ -745,7 +771,7 @@ Last update: 2026 November release 3.1.0.
         last digit of a Swedish organization number must be valid according to the Luhn algorithm.</assert>
     </rule>
     <rule
-      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE' and ram:SpecifiedLegalOrganization/ram:ID]/ram:SpecifiedTaxRegistration/ram:ID[@schemeID = 'FC']">
+      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[u:supplier('SE') and ram:SpecifiedLegalOrganization/ram:ID]/ram:SpecifiedTaxRegistration/ram:ID[@schemeID = 'FC']">
       <assert id="SE-R-005" test="normalize-space(upper-case(.)) = 'GODKÄND FÖR F-SKATT'"
         flag="fatal">[SE-R-005]-For Swedish suppliers, when using Seller tax registration
         identifier, 'Godkänd för F-skatt' must be stated</assert>
@@ -756,14 +782,14 @@ Last update: 2026 November release 3.1.0.
       Apply this when the Swedish Peppol Authority submits an RFC: add "and ram:CategoryCode = 'S'" to both predicates in the context below, before each closing bracket.
     -->
     <rule
-      context="//ram:ApplicableTradeTax[/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE']/ram:SpecifiedTaxRegistration[substring(ram:ID[@schemeID = 'VA'], 1, 2) = 'SE'] and /rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID = 'SE'] | //ram:CategoryTradeTax[/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE']/ram:SpecifiedTaxRegistration[substring(ram:ID[@schemeID = 'VA'], 1, 2) = 'SE'] and /rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID = 'SE']">
+      context="//ram:ApplicableTradeTax[u:domestic('SE')] | //ram:CategoryTradeTax[u:domestic('SE')]">
       <assert id="SE-R-006"
         test="number(ram:RateApplicablePercent) = 25 or number(ram:RateApplicablePercent) = 12 or number(ram:RateApplicablePercent) = 6"
         flag="fatal">[SE-R-006]-For Swedish suppliers invoicing Swedish buyers, only standard VAT
         rate of 6, 12 or 25 are used</assert>
     </rule>
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE']]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '30' and normalize-space(ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID) = 'SE:PLUSGIRO']/ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[u:supplier('SE')]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '30' and normalize-space(ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID) = 'SE:PLUSGIRO']/ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID">
       <assert id="SE-R-007" test="string(number(normalize-space(.))) != 'NaN'" flag="warning">[SE-R-007]-For
         Swedish suppliers using Plusgiro, the Account ID SHOULD be numeric </assert>
       <assert id="SE-R-010"
@@ -772,7 +798,7 @@ Last update: 2026 November release 3.1.0.
         characters</assert>
     </rule>
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE']]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '30' and normalize-space(ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID) = 'SE:BANKGIRO']/ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[u:supplier('SE')]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '30' and normalize-space(ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID) = 'SE:BANKGIRO']/ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID">
       <assert id="SE-R-008" test="string(number(normalize-space(.))) != 'NaN'" flag="warning">[SE-R-008]-For
         Swedish suppliers using Bankgiro, the Account ID SHOULD be numeric </assert>
       <assert id="SE-R-009"
@@ -781,13 +807,13 @@ Last update: 2026 November release 3.1.0.
         characters</assert>
     </rule>
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE']]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '50' or normalize-space(ram:TypeCode) = '56']">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[u:supplier('SE')]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '50' or normalize-space(ram:TypeCode) = '56']">
       <assert id="SE-R-011" test="false()" flag="warning">[SE-R-011]-For Swedish suppliers using
         Swedish Bankgiro or Plusgiro, the proper way to indicate this is to use Code 30 for
         PaymentMeans and FinancialInstitutionBranch ID with code SE:BANKGIRO or SE:PLUSGIRO</assert>
     </rule>
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE'] and ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty[ram:PostalTradeAddress/ram:CountryID = 'SE']]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '31']">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[u:domestic('SE')]/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[normalize-space(ram:TypeCode) = '31']">
       <assert id="SE-R-012" test="false()" flag="warning">[SE-R-012]-For domestic transactions
         between Swedish trading partners, credit transfer SHOULD be indicated by
         PaymentMeansCode=”30”</assert>
@@ -795,15 +821,8 @@ Last update: 2026 November release 3.1.0.
   </pattern>
   <!-- NETHERLANDS -->
   <pattern>
-    <let name="supplierCountryIsNL"
-      value="(upper-case(normalize-space(/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:PostalTradeAddress/ram:CountryID)) = 'NL')" />
-    <let name="customerCountryIsNL"
-      value="(upper-case(normalize-space(/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CountryID)) = 'NL')" />
-    <let name="taxRepresentativeCountryIsNL"
-      value="(upper-case(normalize-space(/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTaxRepresentativeTradeParty/ram:PostalTradeAddress/ram:CountryID)) = 'NL')" />
-
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:ExchangedDocument[some $code in tokenize('81 83 381 396 532', '\s') satisfies normalize-space(ram:TypeCode) = $code][$supplierCountryIsNL]">
+      context="/rsm:CrossIndustryInvoice/rsm:ExchangedDocument[some $code in tokenize('81 83 381 396 532', '\s') satisfies normalize-space(ram:TypeCode) = $code][u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-9 -->
       <assert id="NL-R-001"
         test="//ram:ApplicableHeaderTradeSettlement/ram:InvoiceReferencedDocument/ram:IssuerAssignedID"
@@ -813,7 +832,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:PostalTradeAddress[$supplierCountryIsNL]">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:PostalTradeAddress[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-3 -->
       <assert id="NL-R-002" test="ram:LineOne and ram:CityName and ram:PostcodeCode" flag="fatal">[NL-R-002]-For
         suppliers in the Netherlands the supplier's address
@@ -822,7 +841,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:SpecifiedLegalOrganization/ram:ID[$supplierCountryIsNL]">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:SpecifiedLegalOrganization/ram:ID[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-1 -->
       <assert id="NL-R-003"
         test="(contains(concat(' ', string-join(@schemeID, ' '), ' '), ' 0106 ') or contains(concat(' ', string-join(@schemeID, ' '), ' '), ' 0190 ')) and (normalize-space(.) != '')"
@@ -831,7 +850,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress[$supplierCountryIsNL and $customerCountryIsNL]">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:PostalTradeAddress[u:domestic('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-4 -->
       <assert id="NL-R-004" test="ram:LineOne and ram:CityName and ram:PostcodeCode" flag="fatal">[NL-R-004]-For
         suppliers in the Netherlands, if the customer is in the Netherlands, the customer address
@@ -840,7 +859,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:SpecifiedLegalOrganization/ram:ID[$supplierCountryIsNL and $customerCountryIsNL]">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:SpecifiedLegalOrganization/ram:ID[u:domestic('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-10 -->
       <assert id="NL-R-005"
         test="
@@ -855,7 +874,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTaxRepresentativeTradeParty/ram:PostalTradeAddress[$supplierCountryIsNL and $taxRepresentativeCountryIsNL]">
+      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTaxRepresentativeTradeParty/ram:PostalTradeAddress[u:supplier('NL') and upper-case(normalize-space(ram:CountryID)) = 'NL']">
       <!-- Original rule in NLCIUS: BR-NL-5 -->
       <assert id="NL-R-006" test="ram:LineOne and ram:CityName and ram:PostcodeCode" flag="fatal">[NL-R-006]-For
         suppliers in the Netherlands, if the fiscal representative is in the Netherlands, the
@@ -864,7 +883,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation[$supplierCountryIsNL]">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-11 -->
       <assert id="NL-R-007"
         test="(normalize-space(/rsm:CrossIndustryInvoice/rsm:ExchangedDocument/ram:TypeCode/text()) != '381' and
@@ -878,7 +897,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[$supplierCountryIsNL and $customerCountryIsNL]">
+      context="/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementPaymentMeans[u:domestic('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-12 -->
       <assert id="NL-R-008"
         test="normalize-space(ram:TypeCode) = '30' or
@@ -893,7 +912,7 @@ Last update: 2026 November release 3.1.0.
     </rule>
 
     <rule
-      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem/ram:SpecifiedLineTradeAgreement/ram:BuyerOrderReferencedDocument/ram:LineID[$supplierCountryIsNL]">
+      context="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem/ram:SpecifiedLineTradeAgreement/ram:BuyerOrderReferencedDocument/ram:LineID[u:supplier('NL')]">
       <!-- Original rule in NLCIUS: BR-NL-13 -->
       <assert id="NL-R-009"
         test="exists(/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerOrderReferencedDocument/ram:IssuerAssignedID)"

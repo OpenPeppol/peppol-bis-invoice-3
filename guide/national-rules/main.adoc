@@ -25,6 +25,7 @@ include::introduction.adoc[]
 include::development.adoc[]
 include::documentation.adoc[]
 include::schematron.adoc[]
+include::cross-border.adoc[]
 include::testfiles.adoc[]
 
 :leveloffset: -1

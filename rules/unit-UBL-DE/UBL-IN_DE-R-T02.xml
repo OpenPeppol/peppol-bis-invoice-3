@@ -106,7 +106,7 @@
 						</cac:Country>
 					</cac:PostalAddress>
 					<cac:PartyTaxScheme>
-						<cbc:CompanyID>ATU123456789</cbc:CompanyID>
+						<cbc:CompanyID>DE123456789</cbc:CompanyID>
 						<cac:TaxScheme>
 							<cbc:ID>VAT</cbc:ID>
 						</cac:TaxScheme>
@@ -1014,7 +1014,7 @@
 						</cac:Country>
 					</cac:PostalAddress>
 					<cac:PartyTaxScheme>
-						<cbc:CompanyID>ATU123456789</cbc:CompanyID>
+						<cbc:CompanyID>DE123456789</cbc:CompanyID>
 						<cac:TaxScheme>
 							<cbc:ID>VAT</cbc:ID>
 						</cac:TaxScheme>
@@ -1061,7 +1061,7 @@
 						</cac:Country>
 					</cac:PostalAddress>
 					<cac:PartyTaxScheme>
-						<cbc:CompanyID>DE12345ABC</cbc:CompanyID>
+						<cbc:CompanyID>ATU12345ABC</cbc:CompanyID>
 						<cac:TaxScheme>
 							<cbc:ID>VAT</cbc:ID>
 						</cac:TaxScheme>
@@ -1468,7 +1468,7 @@
 						</cac:Country>
 					</cac:PostalAddress>
 					<cac:PartyTaxScheme>
-						<cbc:CompanyID>ATU123456789</cbc:CompanyID>
+						<cbc:CompanyID>DE123456789</cbc:CompanyID>
 						<cac:TaxScheme>
 							<cbc:ID>VAT</cbc:ID>
 						</cac:TaxScheme>
@@ -1921,7 +1921,7 @@
 						</cac:Country>
 					</cac:PostalAddress>
 					<cac:PartyTaxScheme>
-						<cbc:CompanyID>ATU123456789</cbc:CompanyID>
+						<cbc:CompanyID>DE123456789</cbc:CompanyID>
 						<cac:TaxScheme>
 							<cbc:ID>VAT</cbc:ID>
 						</cac:TaxScheme>
